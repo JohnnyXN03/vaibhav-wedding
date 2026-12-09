@@ -21,17 +21,9 @@
   /* The artwork lives in a fixed 941 x 1672 space and is scaled to cover the frame */
   .scene { position:absolute; left:50%; top:50%; width:941px; height:1672px;
            transform:translate(-50%,-50%) scale(var(--s,.5)); transform-origin:50% 50%; }
-  .world { position:absolute; inset:0; perspective:1700px; perspective-origin:472px 828px;
-           transform-origin:472px 830px; will-change:transform; }
-  .world > * { position:absolute; }
-  .art { left:0; top:0; width:941px; height:1672px; display:block; user-select:none; -webkit-user-drag:none; }
-  #wall { left:0; top:0; width:941px; height:1672px; }
-  .panel { will-change:transform, opacity; backface-visibility:visible; }
-  #panelL { left:232px; top:452px; width:244px; height:752px; transform-origin:4px 50%; }
-  #panelR { left:468px; top:452px; width:244px; height:752px; transform-origin:240px 50%; }
-  .bloom { left:-100px; top:420px; width:1141px; height:900px; opacity:0; pointer-events:none;
-           background:radial-gradient(ellipse at 50% 50%, rgba(255,226,150,.85) 0%, rgba(255,200,110,.35) 38%, rgba(255,200,110,0) 70%);
-           mix-blend-mode:screen; }
+  /* Stills and video fill the scene box; 9:16 media covers it with a sub-pixel crop */
+  .art { position:absolute; left:0; top:0; width:941px; height:1672px; display:block; object-fit:cover;
+         user-select:none; -webkit-user-drag:none; pointer-events:none; }
   .logo { position:absolute; left:301px; top:125px; width:339px; opacity:0; pointer-events:none;
           filter:drop-shadow(0 2px 6px rgba(70,0,25,.45)); }
 
@@ -62,14 +54,14 @@
 <body>
 <div class="frame" id="frame">
   <div class="scene" id="scene">
-    <div class="world" id="world">
-      <img class="art" id="open" src="/assets/open.webp" alt="" draggable="false">
-      <div class="bloom" id="bloom"></div>
-      <canvas id="wall" width="941" height="1672"></canvas>
-      <canvas class="panel" id="panelL" width="244" height="752"></canvas>
-      <canvas class="panel" id="panelR" width="244" height="752"></canvas>
-    </div>
+    <!-- bottom to top: last frame (safety net once the video ends), the video, first frame (until playing) -->
+    <img class="art" id="end" src="/assets/end.webp" alt="" draggable="false">
+    <video class="art" id="film" src="/assets/opening.mp4" muted playsinline preload="auto"></video>
+    <img class="art" id="start" src="/assets/start.webp" alt="" draggable="false">
+    <!-- Logo overlay hidden for now: the current video has the monogram burned in, and both together ghost.
+         Restore this line once the video is re-exported without the logo (CLAUDE.md: logo is added in code).
     <img class="logo" id="logo" src="/assets/logo.png" alt="Wedding monogram">
+    -->
   </div>
 
   <button class="mute" id="mute" aria-label="Toggle music">♪</button>
