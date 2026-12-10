@@ -10,7 +10,7 @@
  * themeColor — the mobile browser bar colour.
  */
 export const site = {
-  siteUrl: 'https://REPLACE-WITH-DOMAIN',
+  siteUrl: 'https://vaibhav-wedding.vercel.app',
   title: 'Vrinda weds Vaibhav | 26 to 28 January 2027, Jaipur',
   description:
     'Three days of celebration in Jaipur, 26 to 28 January 2027. Open the invitation for every event, time and the venue.',
