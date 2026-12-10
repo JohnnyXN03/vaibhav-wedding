@@ -1,0 +1,63 @@
+---
+// Preview of the event scrolls without playing the videos: /scroll-test?day=1 (or 2, 3).
+// Unrolls on load over the crimson wall colour. "Next" rolls it up; "Unroll again" replays.
+import EventScroll from '../components/EventScroll.astro';
+import { days } from '../data/events';
+import '../styles/scroll-layer.css';
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="robots" content="noindex">
+<title>Scroll test</title>
+<style is:global>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #1a0a10; overflow: hidden; }
+  /* Same phone-shaped frame as the invite, so sizes match */
+  .frame { position: fixed; inset: 0; margin: auto; height: 100dvh; width: min(100vw, calc(100dvh * 0.5625));
+    overflow: hidden; background: #a8264a; container-type: size; }
+  .scroll-layer .es:not(.is-current) { display: none; }
+  .again { position: absolute; top: calc(env(safe-area-inset-top) + 10px); left: 10px; z-index: 6;
+    font: 12px/1 system-ui, sans-serif; color: #fdf3e0; background: rgba(90,15,39,.6);
+    border: 1px solid rgba(236,196,120,.6); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <button class="again" id="again" type="button">↻ Unroll again</button>
+  <div class="scroll-layer">
+    {days.map((day, i) => <EventScroll day={day} id={`day${i + 1}`} />)}
+    <nav class="scroll-nav" id="scrollNav" aria-label="Event days">
+      <button type="button" id="scrollBack">Back</button>
+      <button type="button" id="scrollNext">Next</button>
+    </nav>
+  </div>
+</div>
+
+<script>
+  import { createScroll } from '../scripts/event-scroll';
+
+  const n = Math.min(3, Math.max(1, parseInt(new URLSearchParams(location.search).get('day') || '1', 10) || 1));
+  const el = document.getElementById(`day${n}`)!;
+  el.classList.add('is-current');
+  const scroll = createScroll(el);
+  const nav = document.getElementById('scrollNav')!;
+  (document.getElementById('scrollBack') as HTMLButtonElement).disabled = n === 1;   // as on the invite
+
+  async function open() {
+    nav.classList.remove('is-shown');
+    await scroll.open();
+    if (scroll.isOpen) { nav.classList.add('is-shown'); document.documentElement.dataset.open = String(n); }
+  }
+  document.getElementById('scrollNext')!.addEventListener('click', () => { nav.classList.remove('is-shown'); scroll.close(); });
+  document.getElementById('again')!.addEventListener('click', async () => { await scroll.close(); open(); });
+
+  // Wait for the artwork and fonts so the first unroll is a fair preview.
+  const imgs = [...el.querySelectorAll('img')].map((i) => i.decode().catch(() => {}));
+  Promise.all([...imgs, document.fonts.ready]).then(open);
+</script>
+</body>
+</html>

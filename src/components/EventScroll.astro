@@ -1,0 +1,116 @@
+---
+// One day's event scroll. Text comes from src/data/events.ts; open/close is driven by
+// src/scripts/event-scroll.ts (createScroll), which animates --p from 0 (rolled) to 1 (open).
+import '@fontsource/yatra-one/400.css';            // date, event names, Hindi (Devanagari subset included)
+import '@fontsource/cormorant-garamond/600.css';   // times
+import '@fontsource/cormorant-garamond/400-italic.css';   // intro / venue line
+import '@fontsource/cinzel/600.css';               // day name
+import type { WeddingDay } from '../data/events';
+
+interface Props { day: WeddingDay; id?: string; }
+const { day, id } = Astro.props;
+// Long time strings ("From 12:30 PM onwards") get tighter tracking so they stay on one line.
+const tight = (t: string) => t.length > 12;
+---
+
+<div class="es" id={id} aria-label={`${day.dayName}, ${day.date}`} role="region">
+  <div class="es-stage">
+    <div class="es-body">
+      <img class="es-paper" src="/assets/scroll-pieces/scroll-body.webp" width="925" height="1216" alt="" draggable="false" />
+      <div class="es-content">
+        <p class="es-day">{day.dayName}</p>
+        <p class="es-date">{day.date}</p>
+        <p class="es-orn" aria-hidden="true">❖ ❖ ❖</p>
+        {day.intro && <p class="es-intro">{day.intro}</p>}
+        <ul class="es-events">
+          {day.events.map((e) => (
+            <li class="es-event">
+              <span class="es-name" style={e.size ? `--size:${e.size}` : undefined}>{e.name}</span>
+              <span class="es-sub">
+                <span class="es-hindi" lang="hi">{e.hindi}</span><span class="es-dot"> · </span><span class:list={['es-time', { 'es-time--tight': tight(e.time) }]}>{e.time}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        {day.venue && <p class="es-venue">{day.venue}</p>}
+      </div>
+    </div>
+    <img class="es-top" src="/assets/scroll-pieces/scroll-top.webp" width="925" height="128" alt="" draggable="false" />
+    <img class="es-bottom" src="/assets/scroll-pieces/scroll-bottom.webp" width="925" height="117" alt="" draggable="false" />
+  </div>
+</div>
+
+<style is:global>
+  /* The one value the unroll animates (0 = rolled up, 1 = open). Registered so it can be interpolated. */
+  @property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+</style>
+
+<style>
+  /* Width is set by the page. Everything inside scales with it through container query units:
+       --u  = one pixel of the 925px-wide artwork
+       --fs = one pixel of type on a 340px-wide scroll (the size the type spec is written for) */
+  .es { container-type: inline-size; visibility: hidden; position: relative; }
+  .es:global(.is-open) { visibility: visible; }
+
+  .es-stage {
+    --u: calc(100cqi / 925);
+    --fs: calc(100cqi / 340);
+    --top-h: calc(128 * var(--u));
+    --body-h: calc(1216 * var(--u));
+    --bottom-h: calc(117 * var(--u));
+    position: relative;
+    height: calc(var(--top-h) + var(--body-h) + var(--bottom-h));
+    /* One shadow for the assembled scroll. A shadow per piece would fall across the paper
+       at each join and make the scroll look cut into three. */
+    filter: drop-shadow(0 calc(6 * var(--u)) calc(10 * var(--u)) rgba(60, 0, 20, .35));
+  }
+
+  .es-top, .es-bottom, .es-paper { position: absolute; left: 0; width: 100%; display: block;
+    user-select: none; -webkit-user-drag: none; pointer-events: none; }
+
+  /* Top roller: fixed. */
+  .es-top { top: 0; height: var(--top-h); z-index: 2; }
+
+  /* Body: under the top roller, revealed top to bottom. It starts 1px up, tucked under the
+     roller, so the two pieces' edges can't leave a hairline gap at fractional sizes. */
+  .es-body { position: absolute; left: 0; right: 0; top: calc(var(--top-h) - 1px); height: calc(var(--body-h) + 1px); z-index: 1;
+    clip-path: inset(0 0 calc((1 - var(--p)) * 100%) 0); will-change: clip-path; }
+  .es-paper { top: 0; height: 100%; }
+
+  /* Bottom roller: rides the revealed edge (its own parchment strip covers the cut). */
+  .es-bottom { top: var(--top-h); height: var(--bottom-h); z-index: 3;
+    transform: translateY(calc(var(--p) * var(--body-h))); will-change: transform; }
+
+  /* ---------- text ---------- */
+  /* Padding keeps clear of the gold flourishes (top 9%, bottom 15% of the body) and the floral
+     borders (17% each side). */
+  .es-content { position: absolute; top: 9%; bottom: 15%; left: 17%; right: 17%;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; opacity: 0; }
+  :where(.es-content p, .es-events) { margin: 0; padding: 0; }   /* zero specificity: rules below win */
+
+  .es-day { font-family: 'Cinzel', serif; font-weight: 600; font-size: calc(11 * var(--fs));
+    letter-spacing: .3em; padding-left: .3em; text-transform: uppercase; color: #9a6a12; line-height: 1.3; }
+  .es-date { font-family: 'Yatra One', serif; font-size: calc(25 * var(--fs)); color: #6E2545;
+    line-height: 1.15; margin-top: calc(1 * var(--fs)); }
+  .es-orn { font-size: calc(11 * var(--fs)); color: #b07a1e; letter-spacing: .35em; padding-left: .35em;
+    line-height: 1; margin: calc(5 * var(--fs)) 0; }
+  .es-intro, .es-venue { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 400;
+    font-size: calc(15 * var(--fs)); color: #6E2545; line-height: 1.2; }
+  .es-intro { margin-bottom: calc(10 * var(--fs)); }
+  .es-venue { margin-top: calc(10 * var(--fs)); }
+
+  .es-events { list-style: none; display: flex; flex-direction: column; align-items: center;
+    gap: calc(11 * var(--fs)); }
+  .es-event { display: flex; flex-direction: column; align-items: center; }
+  .es-name, .es-sub { display: block; will-change: clip-path; }
+  .es-day, .es-date, .es-orn, .es-intro, .es-venue { will-change: clip-path; }
+  .es-name { font-family: 'Yatra One', serif; font-size: calc(var(--size, 19) * var(--fs));
+    color: #6E2545; line-height: 1.1; }
+  .es-sub { white-space: nowrap; line-height: 1.35; margin-top: calc(.5 * var(--fs)); }
+  .es-hindi { font-family: 'Yatra One', serif; font-size: calc(12 * var(--fs)); color: #8a3a2a; }
+  .es-dot { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: calc(12.5 * var(--fs)); color: #8a5a10; }
+  .es-time { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: calc(12.5 * var(--fs));
+    letter-spacing: .14em; text-transform: uppercase; color: #8a5a10; }
+  .es-time--tight { letter-spacing: .04em; }
+</style>

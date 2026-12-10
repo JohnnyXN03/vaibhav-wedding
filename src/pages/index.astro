@@ -1,4 +1,21 @@
 ---
+import EventScroll from '../components/EventScroll.astro';
+import { days } from '../data/events';
+import { stopTracks } from '../data/music';
+import '../styles/scroll-layer.css';
+
+// The flight, in order. Each clip is a stack of: its last frame (safety net), the video, its first
+// frame (poster, shown until the video is really playing). Only the eager clips load with the page;
+// the rest carry data-src and are fetched while the guest reads the scroll before them.
+const clips = [
+  { id: 'leg1',  eager: true },    // stop 1: closed window -> open
+  { id: 'leg2',  eager: true },    //         window -> Hawa Mahal panorama   (day 1 scroll)
+  { id: 'leg3a', eager: false },   // stop 2: Hawa Mahal -> city
+  { id: 'leg3b', eager: false },   //         city -> Amer                     (day 2 scroll)
+  { id: 'leg4a', eager: false },   // stop 3: Amer -> lake
+  { id: 'leg4b', eager: false },   //         lake -> Jal Mahal                (day 3 scroll)
+];
+const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src': url };
 ---
 
 <!doctype html>
@@ -16,7 +33,8 @@
 
   /* Phone-shaped column: full screen on phones, centred column on desktop */
   .frame { position:fixed; inset:0; margin:auto; height:100dvh; width:min(100vw, calc(100dvh * 0.5625));
-           overflow:hidden; background:var(--burgundy); }
+           overflow:hidden; background:var(--burgundy);
+           container-type:size; }   /* lets the event scroll size itself against the frame (cqw / cqh) */
 
   /* The artwork lives in a fixed 941 x 1672 space and is scaled to cover the frame */
   .scene { position:absolute; left:50%; top:50%; width:941px; height:1672px;
@@ -24,8 +42,17 @@
   /* Stills and video fill the scene box; 9:16 media covers it with a sub-pixel crop */
   .art { position:absolute; left:0; top:0; width:941px; height:1672px; display:block; object-fit:cover;
          user-select:none; -webkit-user-drag:none; pointer-events:none; }
+  /* Holds every clip layer; given a very slow zoom while a scroll is up, so the held frame feels alive */
+  .camera { position:absolute; inset:0; transform-origin:50% 50%; will-change:transform; }
+  /* One clip's stack of .art layers; hidden (but still loading) until its turn. The first is shown at once. */
+  .layer { position:absolute; inset:0; visibility:hidden; pointer-events:none; }
+  .layer.is-first { visibility:visible; }
+  .hold { visibility:hidden; }
   .logo { position:absolute; left:301px; top:125px; width:339px; opacity:0; pointer-events:none;
           filter:drop-shadow(0 2px 6px rgba(70,0,25,.45)); }
+
+  /* Hook: added to #frame while a stop's scroll is up. */
+  .scroll-open { }
 
 
   /* UI in screen space */
@@ -45,23 +72,24 @@
   .mute { position:absolute; top:calc(env(safe-area-inset-top) + 14px); right:14px; width:42px; height:42px; border-radius:50%;
           border:1px solid rgba(236,196,120,.8); background:rgba(90,15,39,.55); color:var(--cream); font-size:18px; line-height:1;
           display:none; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(4px); }
-  .replay { font-family:Georgia,serif; font-size:14px; letter-spacing:.12em; color:var(--cream); background:rgba(90,15,39,.6);
-            border:1px solid rgba(236,196,120,.7); border-radius:999px; padding:10px 22px; cursor:pointer; display:none; }
-  .note { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 3dvh); text-align:center; color:rgba(253,243,224,.7);
-          font:12px/1.4 system-ui,sans-serif; letter-spacing:.04em; display:none; }
 </style>
 </head>
 <body>
 <div class="frame" id="frame">
   <div class="scene" id="scene">
-    <!-- bottom to top: last frame (safety net once the video ends), the video, first frame (until playing) -->
-    <img class="art" id="end" src="/assets/end.webp" alt="" draggable="false">
-    <video class="art" id="film" src="/assets/opening.mp4" muted playsinline preload="auto"></video>
-    <img class="art" id="start" src="/assets/start.webp" alt="" draggable="false">
-    <!-- Logo overlay hidden for now: the current video has the monogram burned in, and both together ghost.
-         Restore this line once the video is re-exported without the logo (CLAUDE.md: logo is added in code).
+    <div class="camera" id="camera">
+      {clips.map((c, i) => (
+        <div class:list={['layer', { 'is-first': i === 0 }]} id={`${c.id}Layer`}>
+          <img class="art clip-end" {...src(c.eager, `/assets/${c.id}-end.webp`)} alt="" draggable="false" />
+          <video class="art" id={c.id} {...src(c.eager, `/assets/${c.id}.mp4`)} muted playsinline preload={c.eager ? 'auto' : 'none'}></video>
+          <img class="art clip-start" {...src(c.eager, `/assets/${c.id}-start.webp`)} alt="" draggable="false" />
+        </div>
+      ))}
+      <!-- Back: the previous stop's held frame cross-fades in here, above everything else -->
+      <img class="art hold" id="hold" alt="" draggable="false" />
+    </div>
+    <!-- Logo is added in code, never baked into the video (CLAUDE.md) -->
     <img class="logo" id="logo" src="/assets/logo.png" alt="Wedding monogram">
-    -->
   </div>
 
   <button class="mute" id="mute" aria-label="Toggle music">♪</button>
@@ -69,12 +97,21 @@
   <div class="ui" id="ui">
     <button class="cta" id="cta" disabled>Loading…</button>
     <div class="hint" id="hint">Best with sound on</div>
-    <button class="replay" id="replay">Replay</button>
   </div>
-  <div class="note" id="note">Prototype: shutters only. The flight clip comes next.</div>
+
+  <!-- Event scrolls, one per stop: each unrolls over its stop's held last frame -->
+  <div class="scroll-layer">
+    <div class="scroll-stack">
+      {days.map((day, i) => <EventScroll day={day} id={`eventScroll${i + 1}`} />)}
+    </div>
+    <nav class="scroll-nav" id="scrollNav" aria-label="Event days">
+      <button type="button" id="scrollBack" disabled>Back</button>
+      <button type="button" id="scrollNext">Next</button>
+    </nav>
+  </div>
 </div>
 
-<audio id="music" src="/assets/kanch-keri-loop.mp3" loop preload="auto"></audio>
+<audio id="music" src={stopTracks[0]} loop preload="auto"></audio>
 
 <script>
   import '../scripts/opening.ts';
