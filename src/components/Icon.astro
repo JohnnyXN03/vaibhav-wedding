@@ -1,0 +1,26 @@
+---
+// Button icons: inline SVG, drawn in currentColor with thick strokes. Decorative: the button's
+// label names the action, so the icon is hidden from screen readers. Sized by .btn svg (buttons.css).
+interface Props { name: 'replay' | 'download' | 'next' | 'prev' }
+const { name } = Astro.props;
+---
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"
+  stroke-linejoin="round" aria-hidden="true" focusable="false">
+  {name === 'replay' && <>
+    <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+    <path d="M4.5 3.5v4.2h4.2" />
+  </>}
+  {name === 'download' && <>
+    <path d="M12 3.5v10.5" />
+    <path d="M7.5 9.8 12 14.3l4.5-4.5" />
+    <path d="M4 15.5v3.5a1.5 1.5 0 0 0 1.5 1.5h13a1.5 1.5 0 0 0 1.5-1.5v-3.5" />
+  </>}
+  {name === 'next' && <>
+    <path d="M4.5 12h14.5" />
+    <path d="m13.5 6.5 5.5 5.5-5.5 5.5" />
+  </>}
+  {name === 'prev' && <>
+    <path d="M19.5 12H5" />
+    <path d="M10.5 6.5 5 12l5.5 5.5" />
+  </>}
+</svg>

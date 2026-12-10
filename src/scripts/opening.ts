@@ -3,18 +3,25 @@
 //
 //   tap  -> leg1 -> leg2   -> stop 1, Hawa Mahal (day 1)
 //   Next -> leg3a -> leg3b -> stop 2, Amer (day 2)
-//   Next -> leg4a -> leg4b -> stop 3, Jal Mahal (day 3); there Next becomes "Remind me" (.ics)
-//   Back -> cross-fade to the previous stop's held frame (no reverse flight), then open its scroll
+//   Next -> leg4a -> leg4b -> stop 3, Jal Mahal (day 3)
+//   Next -> outro: strips, typewriter, poster, then a flip card with every event and the PDF card
+//   Back -> fly the leg that led here in reverse (legNb-rev, then legNa-rev), then open the
+//           previous stop's scroll
 //
 // Every clip is a layer inside #camera: its last frame (safety net), the video, its first frame
 // (poster). A clip's layer is brought to the top and faded in over 0.3s on top of the frozen frame
 // before it, and its video starts playing as the fade begins. The poster is removed only once a
 // real frame has been painted, so a seam never shows black, and the motion never stops.
 //
-// Testing: ?stop=1|2|3 jumps straight to that stop's held frame and scroll.
+// Control cluster (top right, from the moment the door has opened): Replay restarts everything from
+// the closed door (music as it is), Download is a plain link to the PDF card, and the sound button
+// mutes or unmutes the music, remembered for the visit (sessionStorage).
+//
+// Testing: ?stop=1|2|3 jumps straight to that stop's held frame and scroll; ?stop=outro plays the
+// outro; ?stop=back opens the finished card turned to its details side.
 
 import { createScroll, type ScrollController } from './event-scroll';
-import { downloadIcs } from './ics';
+import { createOutro } from './outro';
 import { days } from '../data/events';
 import { stopTracks } from '../data/music';
 
@@ -23,10 +30,12 @@ const STOPS = [
   { clips: ['leg3a', 'leg3b'], hold: '/assets/leg3b-end.webp' },   // Amer
   { clips: ['leg4a', 'leg4b'], hold: '/assets/leg4b-end.webp' },   // Jal Mahal
 ];
+// The way back from stop i: the leg that led to it, each clip played in reverse, last clip first.
+const backClips = (i: number) => [...STOPS[i].clips].reverse().map(id => `${id}-rev`);
 const SEAM_MS = 300;          // cross-fade at every clip seam
-const BACK_MS = 800;          // cross-fade to the previous stop's held frame
 const STILL_MS = 900;         // reduced motion / refused playback: cross-fade between stills
-const LOGO_FADE_MS = 1000;
+const DOOR_FADE_MS = 1000;   // Ganesh ji, the logo and the button fade out as the door opens
+const INTRO = { fadeMs: 800, gapMs: 400 };   // and fade in one after another on the closed door
 const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held frame
 
 (() => {
@@ -43,9 +52,14 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   }
   fit(); new ResizeObserver(fit).observe(frame); addEventListener('resize', fit);
 
+  /* ---------- runs ---------- */
+  // Replay starts a new run; every async step of an older run checks this and stops.
+  let run = 0;
+
   /* ---------- music ---------- */
-  const music = $<HTMLAudioElement>('music'), muteBtn = $<HTMLButtonElement>('mute');
-  let muted = false, fadeRaf = 0;
+  const music = $<HTMLAudioElement>('music'), soundBtn = $<HTMLButtonElement>('sound');
+  const MUTE_KEY = 'vv-sound-off';
+  let fadeRaf = 0;
   function fadeVolume(to: number, ms: number): Promise<void> {
     cancelAnimationFrame(fadeRaf);
     const from = music.volume, t0 = performance.now();
@@ -67,10 +81,25 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     music.src = url;
     if (playing) { music.play().catch(() => {}); fadeVolume(.75, 1800); }
   }
-  muteBtn.addEventListener('click', () => {
-    muted = !muted; music.muted = muted;
-    muteBtn.textContent = muted ? '×' : '♪'; muteBtn.style.opacity = muted ? '0.7' : '1';
-  });
+  function setSound(on: boolean) {
+    music.muted = !on;
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+    try { on ? sessionStorage.removeItem(MUTE_KEY) : sessionStorage.setItem(MUTE_KEY, '1'); } catch {}
+  }
+  let soundOff = false;
+  try { soundOff = sessionStorage.getItem(MUTE_KEY) === '1'; } catch {}
+  setSound(!soundOff);
+  soundBtn.addEventListener('click', () => setSound(music.muted));
+
+  /* ---------- control cluster ---------- */
+  const dock = $('dock');
+  const showDock = (on: boolean) => {
+    dock.classList.toggle('is-shown', on);
+    dock.inert = !on;
+    if (!on && dock.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+  };
+  showDock(false);
 
   /* ---------- clips ---------- */
   interface Clip {
@@ -79,7 +108,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     live: boolean; onEnded?: () => void;
   }
   const clips = new Map<string, Clip>();
-  for (const id of STOPS.flatMap(s => s.clips)) {
+  for (const id of [...STOPS.flatMap(s => s.clips), ...STOPS.slice(1).flatMap((_, i) => backClips(i + 1))]) {
     const layer = $(`${id}Layer`), video = $<HTMLVideoElement>(id);
     const c: Clip = { id, layer, video, live: false,
       start: layer.querySelector<HTMLImageElement>('.clip-start')!,
@@ -118,6 +147,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   // Play one clip over whatever is on screen. Resolves once it has ended and is holding its last frame.
   async function playClip(c: Clip, fadeIn: boolean, onStart?: () => void): Promise<void> {
+    const me = run;
     load(c);
     c.live = false;
     c.video.pause();
@@ -128,6 +158,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     c.video.currentTime = 0;
     toTop(c.layer);
     if (fadeIn) await c.start.decode().catch(() => {});   // never fade in a half-loaded poster
+    if (me !== run) return;
     c.layer.style.visibility = 'visible';
     // The clip starts moving as its cross-fade begins, so motion carries straight through the seam
     // instead of pausing on two stills; its poster covers it until the first frame is painted.
@@ -138,7 +169,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     if (reduce) { await fade; return still(c); }
     c.live = true;
     const ended = new Promise<void>(resolve => { c.onEnded = resolve; });
-    try { await c.video.play(); } catch { c.live = false; await fade; return still(c); }
+    try { await c.video.play(); } catch { if (me !== run) return; c.live = false; await fade; return still(c); }
     return ended;
   }
   // Reduced motion, or a browser that refuses to play: cross-fade the poster to the last frame.
@@ -148,11 +179,42 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
       .then(() => { c.start.style.visibility = 'hidden'; c.start.getAnimations().forEach(a => a.cancel()); });
   }
 
-  /* ---------- logo ---------- */
-  // The logo belongs to the first screen: it stays through leg 1 and fades as leg 2's zoom begins.
-  const logo = $<HTMLImageElement>('logo');
-  function showLogo() { logo.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 1400, delay: 200, fill: 'forwards', easing: 'ease-out' }); }
-  function hideLogo() { logo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: LOGO_FADE_MS, fill: 'forwards', easing: 'ease-in-out' }); }
+  /* ---------- first screen ---------- */
+  // Over the closed door: Ganesh ji on the wall above the window, the logo and the button below it.
+  // They fade in in that order, 0.4s apart; then Ganesh ji glows softly (CSS, .is-glowing). On the
+  // tap all three fade out together as the door opens. Reduced motion: shown at once, no glow.
+  const ganesh = $<HTMLImageElement>('ganesh'), logo = $<HTMLImageElement>('logo');
+  const cta = $<HTMLButtonElement>('cta');
+  const doorUI = [ganesh, logo, cta];
+  let glowTimer = 0;
+  // Only the fades set here, not the CSS glow animations.
+  const clearFades = (el: HTMLElement) => el.getAnimations().forEach(a => { if (!(a instanceof CSSAnimation)) a.cancel(); });
+  function showDoorUI(withButton: boolean) {
+    clearTimeout(glowTimer);
+    doorUI.forEach(clearFades);
+    ganesh.classList.remove('is-glowing');
+    cta.style.visibility = withButton ? '' : 'hidden';
+    const items = withButton ? doorUI : [ganesh, logo];
+    if (reduce) { items.forEach(el => el.animate([{ opacity: 1 }], { fill: 'forwards' })); return; }
+    items.forEach((el, i) => el.animate([{ opacity: 0 }, { opacity: 1 }],
+      { duration: INTRO.fadeMs, delay: i * INTRO.gapMs, easing: 'ease-out', fill: 'both' }));
+    glowTimer = window.setTimeout(() => ganesh.classList.add('is-glowing'), (items.length - 1) * INTRO.gapMs + INTRO.fadeMs);
+  }
+  function hideDoorUI(fadeMs = DOOR_FADE_MS) {
+    clearTimeout(glowTimer);
+    if (cta.contains(document.activeElement)) cta.blur();
+    cta.style.pointerEvents = 'none';
+    doorUI.forEach(el => {
+      const from = getComputedStyle(el).opacity;
+      clearFades(el);
+      el.animate([{ opacity: from }, { opacity: 0 }], { duration: fadeMs, easing: 'ease-in-out', fill: 'forwards' });
+    });
+    window.setTimeout(() => {
+      if (!started) return;
+      ganesh.classList.remove('is-glowing');
+      cta.style.visibility = 'hidden'; cta.style.pointerEvents = '';
+    }, fadeMs);
+  }
 
   /* ---------- slow zoom on a held frame ---------- */
   let zoom: Animation | undefined;
@@ -186,13 +248,16 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   // Arrive at stop i, whose held frame is on screen: zoom, music, fetch the next leg, open the scroll.
   async function arrive(i: number) {
+    const me = run;
     current = i;
     startZoom();
     setTrack(stopTracks[i] ?? stopTracks[0]);
     STOPS[i + 1]?.clips.forEach(id => prime(clip(id)));   // downloads while the guest reads
-    next.textContent = i === last ? 'Remind me' : 'Next';
+    if (i > 0) backClips(i).forEach(id => prime(clip(id)));   // and the way back, for Back
+    if (i === last) outroCtl.preload();                    // the outro's images and fonts, likewise
     frame.classList.add('scroll-open');
     await scrolls[i].open();
+    if (me !== run) return;
     busy = false;
     setNav(true);
   }
@@ -206,26 +271,30 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   next.addEventListener('click', async () => {
     if (busy || current < 0) return;
+    const me = run, live = () => me === run;
     if (current === last) {
-      // PLACEHOLDER until the outro screen exists: download every event as one calendar file.
-      downloadIcs(days);
+      await leave();
+      if (live()) await outroCtl.play();
       return;
     }
     const to = current + 1;
     await leave();
     const [a, b] = STOPS[to].clips.map(clip);
-    await playClip(a, true);
-    await playClip(b, true);
-    await arrive(to);
+    if (live()) await playClip(a, true);
+    if (live()) await playClip(b, true);
+    if (live()) await arrive(to);
   });
 
   back.addEventListener('click', async () => {
     if (busy || current <= 0) return;
-    const to = current - 1;
+    const me = run, live = () => me === run;
+    const from = current, to = current - 1;
     await leave();
-    // No reverse flight: cross-fade to the previous stop's held frame, above every clip layer.
-    await showHold(to, BACK_MS);
-    await arrive(to);
+    // Fly back: the same leg in reverse, with the same cross-faded seams as going forward.
+    const [a, b] = backClips(from).map(clip);
+    if (live()) await playClip(a, true);
+    if (live()) await playClip(b, true);
+    if (live()) await arrive(to);
   });
 
   async function showHold(i: number, fadeMs: number) {
@@ -237,44 +306,99 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     if (fadeMs) await done(hold.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fadeMs, easing: 'ease-in-out' }));
   }
 
+  /* ---------- outro ---------- */
+  const outroCtl = createOutro($('outro'));
+  // The outro wires up its own buttons (the flip) in src/scripts/outro.ts.
+
   /* ---------- opening ---------- */
-  const cta = $<HTMLButtonElement>('cta'), hint = $('hint');
   let started = false;
-  function hideCta() {
-    cta.classList.add('gone'); hint.classList.add('gone');
-    muteBtn.style.display = 'flex';
-  }
 
   cta.addEventListener('click', async () => {
     if (started) return; started = true;
     startMusic();                          // inside the tap
-    hideCta();
+    hideDoorUI();                          // as the door opens
+    await runOpening();
+  });
+
+  async function runOpening() {
+    const me = run;
     const [leg1, leg2] = STOPS[0].clips.map(clip);
     const first = playClip(leg1, false);   // reaches leg1.play() synchronously, inside the tap
     prime(leg2);                           // leg 2 starts buffering now, inside the tap too
     await first;
-    await playClip(leg2, true, hideLogo);
+    if (me !== run) return;
+    // The door is open: the control cluster appears as leg 2 begins.
+    await playClip(leg2, true, () => { setTimeout(() => { if (me === run) showDock(true); }, 500); });
+    if (me !== run) return;
     await arrive(0);
+  }
+
+  /* ---------- replay ---------- */
+  // Back to the closed door, everything as on arrival, then the door opens again by itself (the
+  // clips are muted, so they may play without a fresh tap). The music carries on, muted or not.
+  const REPLAY_PAUSE_MS = INTRO.gapMs + INTRO.fadeMs + 800;   // Ganesh ji and the logo fade in, a beat, then the door opens
+  function resetToDoor() {
+    run++;
+    busy = true; current = -1; setNav(false);
+    showDock(false);
+    outroCtl.hide(0);
+    scrolls.forEach(sc => sc.reset());
+    frame.classList.remove('scroll-open');
+    zoom?.cancel(); zoom = undefined;
+    camera.getAnimations().forEach(a => a.cancel());
+    hold.getAnimations().forEach(a => a.cancel());
+    hold.style.visibility = ''; hold.style.zIndex = '';
+    for (const c of clips.values()) {
+      const waiting = c.onEnded;
+      c.live = false; c.onEnded = undefined;
+      c.video.pause();
+      c.layer.getAnimations().forEach(a => a.cancel());
+      c.start.getAnimations().forEach(a => a.cancel());
+      c.layer.style.visibility = ''; c.layer.style.zIndex = '';
+      c.start.style.visibility = ''; c.video.style.display = '';
+      if (c.video.readyState > 0) c.video.currentTime = 0;
+      waiting?.();   // let a flight that was waiting on this clip see the new run and stop
+    }
+    z = 1;
+    setTrack(stopTracks[0]);
+  }
+  $('dockReplay').addEventListener('click', async () => {
+    resetToDoor();
+    const me = run;
+    showDoorUI(false);   // no button: the door opens by itself
+    await new Promise(r => setTimeout(r, REPLAY_PAUSE_MS));
+    if (me !== run) return;
+    hideDoorUI();
+    runOpening();
   });
 
   /* ---------- boot ---------- */
-  const jump = Number(new URLSearchParams(location.search).get('stop'));
+  const stopParam = new URLSearchParams(location.search).get('stop');
+  const jump = stopParam === 'outro' || stopParam === 'back' ? STOPS.length + 1 : Number(stopParam);
   const leg1 = clip('leg1'), leg2 = clip('leg2');
   // Don't wait on the videos here: iOS won't fetch them before a tap, so waiting could hang forever.
-  Promise.all([leg1.start, leg1.end, leg2.start, leg2.end, logo].map(img => img.decode().catch(() => {})))
+  Promise.all([leg1.start, leg1.end, leg2.start, leg2.end, ganesh, logo].map(img => img.decode().catch(() => {})))
     .then(async () => {
-      if (jump >= 1 && jump <= STOPS.length) {
-        // Test shortcut: straight to a stop's held frame and scroll. Music starts on the first touch.
+      if (jump >= 1 && jump <= STOPS.length + 1) {
+        // Test shortcut: straight to a stop's held frame and scroll (or, past the last stop, to the
+        // outro over the last stop's frame). Music starts on the first touch.
         started = true;
-        hideCta();
+        hideDoorUI(0);
+        showDock(true);
         addEventListener('pointerdown', startMusic, { once: true });
-        await showHold(jump - 1, 0);
+        const i = Math.min(jump - 1, last);
+        await showHold(i, 0);
         document.documentElement.dataset.ready = '1';
-        await arrive(jump - 1);
+        if (jump > STOPS.length) {
+          current = last;
+          await (stopParam === 'back' ? outroCtl.showFinal(true) : outroCtl.play());
+          return;
+        }
+        await arrive(i);
         return;
       }
-      showLogo();
-      cta.disabled = false; cta.textContent = 'Tap to open';
+      cta.disabled = false; cta.querySelector('span')!.textContent = 'Tap to open';
+      showDoorUI(true);
       document.documentElement.dataset.ready = '1';
     });
 })();

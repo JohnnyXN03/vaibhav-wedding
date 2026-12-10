@@ -1,0 +1,60 @@
+---
+// Internal print route for the downloadable card (not linked anywhere, noindex).
+// `npm run build:pdf` opens this page and saves it as public/assets/Vrinda-Vaibhav-Wedding-Card.pdf.
+// Four pages, final state, no animation, from the same components and data as the invite:
+//   1. the poster front with its live text
+//   2-4. one page per day, in the order of the scrolls
+import CardFront from '../components/CardFront.astro';
+import CardDayPage from '../components/CardDayPage.astro';
+import { days } from '../data/events';
+import { outro } from '../data/outro';
+---
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>{outro.names} · Card (print)</title>
+  <style is:global>
+    /* The card's ratio, 1000 x 1774: 100 x 177.4 mm, no margins. */
+    @page { size: 100mm 177.4mm; margin: 0; }
+    html, body { margin: 0; padding: 0; background: #fff; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .pp { position: relative; width: 100mm; height: 177.4mm; overflow: hidden; container-type: inline-size;
+      break-after: page; page-break-after: always; }
+    .pp:last-child { break-after: auto; page-break-after: auto; }
+    @media screen { body { background: #555; } .pp { margin: 0 auto 8mm; } }
+  </style>
+</head>
+<body>
+  <section class="pp"><CardFront animated={false} lazy={false} /></section>
+  {days.map(day => <section class="pp"><CardDayPage day={day} /></section>)}
+  <script>
+    // One type scale for all three day pages (--rs on the event rows): start at full size and
+    // shrink in small steps only while some day's content doesn't fit its safe area. Then tell the
+    // PDF builder that every image and font is in and the layout is final.
+    const overflows = (box: Element) => {
+      const r = box.getBoundingClientRect();
+      return [...box.children].some(c => {
+        const k = c.getBoundingClientRect();
+        return k.top < r.top - 0.5 || k.bottom > r.bottom + 0.5;
+      });
+    };
+    Promise.all([
+      document.fonts.ready,
+      ...[...document.images].map(img => img.decode().catch(() => {})),
+    ]).then(() => {
+      const mains = [...document.querySelectorAll('.dp-main')];
+      let rs = 1;
+      document.body.style.setProperty('--rs', '1');
+      while (rs > 0.5 && mains.some(overflows)) {
+        rs = Math.round((rs - 0.02) * 100) / 100;
+        document.body.style.setProperty('--rs', String(rs));
+      }
+      document.documentElement.dataset.rs = String(rs);
+      document.documentElement.dataset.ready = '1';
+    });
+  </script>
+</body>
+</html>

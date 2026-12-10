@@ -4,19 +4,16 @@
 
 .scroll-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 14px; padding: calc(env(safe-area-inset-top) + 12px) 0 calc(env(safe-area-inset-bottom) + 12px); }
+  gap: 14px; padding: var(--dock-space, calc(env(safe-area-inset-top) + 12px)) 0 calc(env(safe-area-inset-bottom) + 12px); }
 
-/* 88% of the frame, max 420px, and never taller than the frame leaves room for
-   (the stage is 1461/925 as tall as it is wide; 80px covers the buttons and gaps). */
-.scroll-layer .es { width: min(88cqw, 420px, calc((100cqh - 80px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 925 / 1461)); }
+/* 88% of the frame, max 420px, and never taller than the frame leaves room for: the control
+   cluster on top (--dock-space, set by the invite), the buttons below (52px + 14px gap) and the
+   bottom inset (the stage is 1461/925 as tall as it is wide). */
+.scroll-layer .es { width: min(88cqw, 420px, calc((100cqh - var(--dock-space, calc(env(safe-area-inset-top) + 12px)) - 66px - 12px - env(safe-area-inset-bottom)) * 925 / 1461)); }
 
-.scroll-nav { display: flex; gap: 14px; pointer-events: auto; visibility: hidden; opacity: 0; transition: opacity .5s; }
+.scroll-nav { display: flex; gap: 8px; pointer-events: auto; visibility: hidden; opacity: 0; transition: opacity .5s; }
 .scroll-nav.is-shown { visibility: visible; opacity: 1; }
-.scroll-nav button { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 15px;
-  letter-spacing: .18em; text-transform: uppercase; color: #fdf3e0; min-width: 104px; min-height: 44px;
-  padding: 10px 22px; border-radius: 999px; border: 1px solid rgba(236,196,120,.8);
-  background: rgba(90,15,39,.72); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.scroll-nav button:disabled { opacity: .4; cursor: default; }
+/* The buttons' look comes from src/styles/buttons.css. */
 
 /* The invite stacks one scroll per stop in the same spot; only the open one is visible. */
 .scroll-stack { display: grid; justify-items: center; align-items: center; }

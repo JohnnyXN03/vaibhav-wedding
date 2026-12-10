@@ -22,6 +22,7 @@ const FADE_MS = 600;   // reduced motion: the whole scroll simply fades
 export interface ScrollController {
   open(): Promise<void>;
   close(): Promise<void>;
+  reset(): void;   // rolled up and hidden at once, no animation (the invite's Replay)
   readonly isOpen: boolean;
 }
 
@@ -122,6 +123,12 @@ export function createScroll(root: HTMLElement): ScrollController {
     root.classList.remove('is-open');
   }
 
+  function reset() {
+    isOpen = false;
+    stop(); settle(0);
+    root.classList.remove('is-open');
+  }
+
   settle(0);
-  return { open, close, get isOpen() { return isOpen; } };
+  return { open, close, reset, get isOpen() { return isOpen; } };
 }

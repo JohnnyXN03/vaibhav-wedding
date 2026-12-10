@@ -1,0 +1,51 @@
+---
+// One row per event: Hindi name (Yatra One) with the English name under it on the left, the time
+// on the right exactly as written in src/data/events.ts.
+//   compact  the on-screen details card (all three days at once)
+//   roomy    a day page of the PDF, with a small gold ornament between events
+// Sizes are in cqi of the card's width; --rs scales the roomy rows (set by the PDF page).
+import '@fontsource/yatra-one/400.css';
+import '@fontsource/cormorant-garamond/600.css';
+import type { WeddingEvent } from '../data/events';
+
+interface Props { events: WeddingEvent[]; variant: 'compact' | 'roomy'; }
+const { events, variant } = Astro.props;
+---
+
+<ul class:list={['er', `er--${variant}`]}>
+  {events.map((e, i) => (
+    <>
+      {variant === 'roomy' && i > 0 && <li class="er-orn" aria-hidden="true"><span></span>❖<span></span></li>}
+      <li class="er-row">
+        <span class="er-names">
+          <span class="er-hindi" lang="hi">{e.hindi}</span>
+          <span class="er-name">{e.name}</span>
+        </span>
+        <span class="er-time">{e.time}</span>
+      </li>
+    </>
+  ))}
+</ul>
+
+<style>
+  .er { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; width: 100%; }
+  .er-row { display: flex; align-items: center; justify-content: space-between; gap: 3cqi; }
+  .er-names { display: flex; flex-direction: column; min-width: 0; }
+  .er-hindi { font-family: 'Yatra One', serif; color: #8a3a2a; line-height: 1.15; }
+  .er-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; color: #6E2545; line-height: 1.1; }
+  .er-time { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; color: #8a5a10;
+    text-align: right; line-height: 1.1; flex: 0 1 auto; }
+
+  .er--compact { gap: .9cqi; }
+  .er--compact .er-hindi { font-size: 3.15cqi; }
+  .er--compact .er-name { font-size: 3cqi; }
+  .er--compact .er-time { font-size: 3cqi; }
+
+  .er--roomy .er-hindi { font-size: calc(5.4cqi * var(--rs, 1)); }
+  .er--roomy .er-name { font-size: calc(4.8cqi * var(--rs, 1)); }
+  .er--roomy .er-time { font-size: calc(4.5cqi * var(--rs, 1)); max-width: 46%; }
+  .er-orn { display: flex; align-items: center; justify-content: center; gap: 2cqi;
+    color: #b07a1e; font-size: calc(2.6cqi * var(--rs, 1)); line-height: 1; margin: calc(2.2cqi * var(--rs, 1)) 0; }
+  .er-orn span { display: block; width: 9cqi; height: 1px; background: linear-gradient(90deg, transparent, #b07a1e); }
+  .er-orn span:last-child { background: linear-gradient(90deg, #b07a1e, transparent); }
+</style>

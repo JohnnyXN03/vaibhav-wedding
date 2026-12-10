@@ -1,0 +1,134 @@
+---
+// The outro after the last scroll: three strips with "save the तारीख", a typewriter that feeds out
+// the poster, then the poster on its own with live text. Once it is written, the poster is a flip
+// card: front = the poster (CardFront), back = every event and the venue (CardBack).
+// Driven by src/scripts/outro.ts. Text comes from src/data/outro.ts and src/data/events.ts.
+// Images carry data-src: they are fetched only once the last scroll has opened (outro.preload());
+// the back's paper only once the poster has landed. None is part of the first page load.
+import '@fontsource/rozha-one/400.css';
+import '@fontsource/cormorant-garamond/600.css';
+import CardFront from './CardFront.astro';
+import CardBack from './CardBack.astro';
+import Icon from './Icon.astro';
+import { outro } from '../data/outro';
+
+const A = '/assets/outro/';
+---
+
+<section class="outro" id="outro" aria-label={outro.names} hidden>
+  <div class="o-backdrop"></div>
+
+  <div class="o-strips">
+    {outro.stripWords.map((word, i) => (
+      <div class={`o-strip o-strip--${i + 1}`}>
+        <img data-src={`${A}outro-strip-${i + 1}.webp`} alt="" draggable="false" />
+        <span class="o-word" lang={/[ऀ-ॿ]/.test(word) ? 'hi' : undefined}>{word}</span>
+      </div>
+    ))}
+  </div>
+
+  <!-- The paper is only visible above the typewriter's roller: this window ends at the roller line. -->
+  <div class="o-slot">
+    <div class="o-poster" id="outroPoster">
+      <div class="o-card">
+        <div class="o-face o-face--front"><CardFront /></div>
+        <div class="o-face o-face--back" inert aria-hidden="true"><CardBack /></div>
+      </div>
+    </div>
+  </div>
+
+  <img class="o-typewriter" data-src={`${A}typewriter.webp`} alt="" draggable="false" />
+
+  <!-- One action at a time: the front's, or the back's. Replay and Download live in the
+       invite's control cluster (index.astro). -->
+  <div class="o-foot">
+    <div class="o-actions o-actions--front">
+      <button type="button" class="btn btn--primary" id="outroDetails"><span>See all the details</span></button>
+    </div>
+    <div class="o-actions o-actions--back" inert>
+      <button type="button" class="btn btn--secondary" id="outroFront"><Icon name="prev" /><span>Back to poster</span></button>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* Sits inside the invite's .frame, a size container: cqw / cqh are fractions of the phone frame. */
+  .outro {
+    position: absolute; inset: 0; z-index: 8; overflow: hidden;
+    /* Typewriter: 82% of the frame wide, centred, sunk 8% of its height below the frame's bottom edge
+       (the image has empty space under the machine). */
+    --tw-w: 82cqw;
+    --tw-h: calc(var(--tw-w) * 932 / 941);
+    --tw-left: calc((100cqw - var(--tw-w)) / 2);
+    --tw-drop: calc(var(--tw-h) * .08);
+    --slot-y: calc(100cqh + var(--tw-drop) - var(--tw-h) * (1 - 0.135));   /* roller line, 13.5% down the image */
+    /* Final poster: below the control cluster (--dock-space, set by the invite), the frame's width
+       unless that leaves too little room for the button under it (52px + 10px above and below). */
+    --top: var(--dock-space, 0px);
+    --foot-h: calc(72px + env(safe-area-inset-bottom));
+    --pw: min(100cqw, calc((100cqh - var(--top) - var(--foot-h)) * 1000 / 1774));
+    --ph: calc(var(--pw) * 1774 / 1000);
+  }
+
+  .o-backdrop { position: absolute; inset: 0; background: #a8264a; opacity: 0; }
+
+  /* ---------- strips ---------- */
+  .o-strips { position: absolute; inset: 0; }
+  .o-strip { position: absolute; left: 0; right: 0; height: calc(100% / 3 + 1px); overflow: hidden;
+    display: grid; place-items: center; transform: translateY(-400%); will-change: transform; }
+  /* The first word centres in the part of its strip below the control cluster. */
+  .o-strip--1 { top: 0; z-index: 1; padding-top: calc(var(--dock-space, 0px) - 10px); }
+  .o-strip--2 { top: calc(100% / 3); z-index: 2; }
+  .o-strip--3 { top: calc(200% / 3); z-index: 3; }
+  .o-strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block;
+    pointer-events: none; user-select: none; }
+  .o-strip img:not([src]) { visibility: hidden; }
+
+  /* One chunky word per strip, with a stepped 3D extrusion in --x (shadow colour). */
+  .o-word { position: relative; font-family: 'Rozha One', serif; font-size: 21cqw; line-height: 1;
+    color: var(--c); opacity: 0; --e: .32cqw; padding: 0 .1em .12em;
+    text-shadow:
+      calc(var(--e) * 1) calc(var(--e) * 1) 0 var(--x), calc(var(--e) * 2) calc(var(--e) * 2) 0 var(--x),
+      calc(var(--e) * 3) calc(var(--e) * 3) 0 var(--x), calc(var(--e) * 4) calc(var(--e) * 4) 0 var(--x),
+      calc(var(--e) * 5) calc(var(--e) * 5) 0 var(--x), calc(var(--e) * 6) calc(var(--e) * 6) 0 var(--x),
+      calc(var(--e) * 7) calc(var(--e) * 9) calc(var(--e) * 6) rgba(30, 0, 10, .35); }
+  .o-strip--1 .o-word { --c: #fdf3e0; --x: #3d0f24; --r: -5deg; }
+  .o-strip--2 .o-word { --c: #fdf3e0; --x: #3d0f24; --r: 3deg; }
+  .o-strip--3 .o-word { --c: #6E2545; --x: #fdf3e0; --r: -3deg; font-size: 19cqw; }
+
+  /* ---------- paper and typewriter ---------- */
+  .o-slot { position: absolute; left: 0; right: 0; top: 0; height: var(--slot-y); overflow: hidden; z-index: 4; }
+  .o-typewriter { position: absolute; left: var(--tw-left); bottom: calc(-1 * var(--tw-drop)); width: var(--tw-w); height: var(--tw-h);
+    display: block; z-index: 5; transform: translateY(115%); will-change: transform; pointer-events: none; user-select: none; }
+
+  /* While feeding: 67.8% of the typewriter's width, 15.9% in from its left, starting just below the roller. */
+  .o-poster { position: absolute; top: 100%; left: calc(var(--tw-left) + var(--tw-w) * .159);
+    width: calc(var(--tw-w) * .678); aspect-ratio: 1000 / 1774;
+    container-type: inline-size; will-change: transform; transform-origin: 0 0;
+    perspective: 1600px; -webkit-perspective: 1600px; }
+  /* Settled: the frame's width (see --pw), top aligned, centred. */
+  .o-poster.is-final { position: absolute; top: var(--top); left: calc((100cqw - var(--pw)) / 2); width: var(--pw); z-index: 6; }
+
+  /* The flip card. The shadow sits on each face (a filter here would flatten the 3D). */
+  .o-card { position: absolute; inset: 0; transform-style: preserve-3d; -webkit-transform-style: preserve-3d; }
+  .o-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    box-shadow: 0 1.2cqi 3cqi rgba(40, 0, 15, .38); }
+  .o-face--back { transform: rotateY(180deg); visibility: hidden; }
+  .o-card.is-flipped { transform: rotateY(180deg); }
+  .o-card.is-flipped .o-face--front { visibility: hidden; }
+  .o-card.is-flipped .o-face--back { visibility: visible; }
+  .o-card.is-ready:not(.is-flipped) .o-face--front { cursor: pointer; }
+  /* Reduced motion: no rotation, the faces cross-fade. */
+  .o-card.is-flat .o-face--back { transform: none; }
+  .o-card.is-flat.is-flipped { transform: none; }
+
+  /* ---------- under the poster ---------- */
+  .o-foot { position: absolute; left: 0; right: 0; top: calc(var(--top) + var(--ph)); bottom: 0; z-index: 7;
+    display: grid; place-items: center; padding: 6px 12px calc(env(safe-area-inset-bottom) + 6px);
+    opacity: 0; visibility: hidden; }
+  .o-foot.is-shown { visibility: visible; }
+  .o-actions { grid-area: 1 / 1; display: flex; align-items: center;
+    transition: opacity .35s ease; }
+  .o-actions[inert] { opacity: 0; visibility: hidden; }
+  /* The buttons' look comes from src/styles/buttons.css. */
+</style>

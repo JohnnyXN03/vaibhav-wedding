@@ -1,0 +1,65 @@
+/* Every button on the site: the single source of truth for their look.
+
+   .btn                  a pill built from a 3-slice of a painted shell (public/assets/ui/):
+                         the two 140px end caps keep the scalloped ends and the lotus, and only
+                         the middle stretches. Each cap is drawn at the button's height, so
+                         its width is height x 140/199 and the lotus is never distorted.
+                         (The ornament ends ~128px in on both shells; from there every column
+                         matches the plain middle, so 140 cuts nothing and keeps pills narrow
+                         enough for two side by side at 360px.)
+                         The label sits between the caps (the caps are the side borders).
+   .btn--primary         burgundy shell, cream text: Tap to open, Next, See all the details.
+   .btn--secondary       cream shell, burgundy text: Previous, Back to poster, Replay, Download.
+   .btn--sm              48px tall (the minimum tap target), for the control cluster.
+   .btn-round            the round sound button (48px), its image swapped by aria-pressed.
+
+   Icons are inline SVG (src/components/Icon.astro), 22px, drawn in currentColor. */
+
+.btn {
+  --bh: 52px;
+  --cap: calc(var(--bh) * 140 / 199);
+  --ink: #6E2545;
+  --lift: drop-shadow(0 3px 5px rgba(40, 0, 15, .35));
+  box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: var(--bh); min-height: 48px; margin: 0; padding: 0 2px;
+  border-style: solid; border-color: transparent; border-width: 0 var(--cap);
+  border-image: url('/assets/ui/btn-cream.webp') 0 140 fill / 0 var(--cap) / 0 stretch;
+  background: none; color: var(--ink);
+  font-family: 'Cinzel', Georgia, serif; font-weight: 600; font-size: 15px; letter-spacing: .03em; line-height: 1;
+  text-decoration: none; text-transform: none; white-space: nowrap;
+  cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
+  /* The ring: the radius only rounds the focus outline (a border-image ignores it). */
+  border-radius: 999px; outline: 2.5px solid transparent; outline-offset: 2px;
+  filter: var(--lift);
+  transition: transform 120ms ease, filter 120ms ease, outline-color 120ms ease, opacity 120ms ease;
+}
+.btn--primary { --ink: #fdf3e0;
+  border-image-source: url('/assets/ui/btn-burgundy.webp'); }
+.btn--sm { --bh: 48px; }
+
+.btn svg { width: 22px; height: 22px; flex: none; }
+/* Optical nudge: Cinzel's capitals sit a touch high in their line box. */
+.btn > span { padding-top: 1px; }
+
+/* States: a gold ring on hover and keyboard focus; pressed sinks 1px and darkens; disabled fades. */
+@media (hover: hover) { .btn:hover, .btn-round:hover { outline-color: #ecc478; } }
+.btn:focus-visible, .btn-round:focus-visible { outline-color: #ecc478; }
+.btn:active, .btn-round:active { transform: translateY(1px); filter: var(--lift) brightness(.92); }
+.btn:disabled, .btn[aria-disabled='true'], .btn-round:disabled { opacity: .5; pointer-events: none; cursor: default; }
+
+/* Round sound button: both pictures are in the button; aria-pressed picks the one shown. */
+.btn-round {
+  --lift: drop-shadow(0 3px 5px rgba(40, 0, 15, .35));
+  box-sizing: border-box; position: relative; flex: none;
+  width: 48px; height: 48px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  outline: 2.5px solid transparent; outline-offset: 2px;
+  filter: var(--lift);
+  transition: transform 120ms ease, filter 120ms ease, outline-color 120ms ease;
+}
+.btn-round img { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+  object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
+.btn-round[aria-pressed='true'] .is-off, .btn-round[aria-pressed='false'] .is-on { visibility: hidden; }
+
+@media (prefers-reduced-motion: reduce) { .btn, .btn-round { transition: none; } }

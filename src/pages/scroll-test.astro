@@ -3,7 +3,9 @@
 // Unrolls on load over the crimson wall colour. "Next" rolls it up; "Unroll again" replays.
 import EventScroll from '../components/EventScroll.astro';
 import { days } from '../data/events';
+import '../styles/buttons.css';
 import '../styles/scroll-layer.css';
+import Icon from '../components/Icon.astro';
 ---
 
 <!doctype html>
@@ -11,7 +13,7 @@ import '../styles/scroll-layer.css';
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex, nofollow">
 <title>Scroll test</title>
 <style is:global>
   * { box-sizing: border-box; }
@@ -31,8 +33,8 @@ import '../styles/scroll-layer.css';
   <div class="scroll-layer">
     {days.map((day, i) => <EventScroll day={day} id={`day${i + 1}`} />)}
     <nav class="scroll-nav" id="scrollNav" aria-label="Event days">
-      <button type="button" id="scrollBack">Back</button>
-      <button type="button" id="scrollNext">Next</button>
+      <button type="button" class="btn btn--secondary" id="scrollBack"><Icon name="prev" /><span>Previous</span></button>
+      <button type="button" class="btn btn--primary" id="scrollNext"><span>Next</span><Icon name="next" /></button>
     </nav>
   </div>
 </div>

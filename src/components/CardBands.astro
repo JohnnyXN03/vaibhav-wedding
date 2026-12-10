@@ -1,0 +1,26 @@
+---
+// The back of the card's two bands, at the same positions as the front's: the couple's names
+// (smaller than on the front, same face) and every wedding date on one line.
+// Used by the on-screen details card and by each day page of the PDF.
+import '@fontsource/yatra-one/400.css';
+import '@fontsource/cinzel/600.css';
+import { outro } from '../data/outro';
+import { days } from '../data/events';
+import { datesLine } from '../lib/dates';
+---
+
+<h2 class="cbn-title" aria-label={outro.names}>
+  {outro.titleLines.map((line, i) => <span class={`cbn-line cbn-line--${i + 1}`} aria-hidden="true">{line}</span>)}
+</h2>
+<p class="cbn-dates">{datesLine(days)}</p>
+
+<style>
+  .cbn-title { position: absolute; left: 25%; width: 50%; top: 1.5%; height: 12.5%; margin: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: 'Yatra One', serif; font-weight: 400; color: #6E2545; line-height: 1; text-align: center; }
+  .cbn-line--1, .cbn-line--3 { font-size: 6.4cqi; }
+  .cbn-line--2 { font-size: 3.6cqi; color: #8a3a2a; margin: -.1cqi 0 -.3cqi; }
+  .cbn-dates { position: absolute; left: 12%; width: 76%; top: 16.35%; height: 3.1%; margin: 0;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+    font-family: 'Cinzel', serif; font-weight: 600; font-size: 3.4cqi; letter-spacing: .06em; color: #9a6a12; }
+</style>

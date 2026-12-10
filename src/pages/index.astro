@@ -1,19 +1,31 @@
 ---
 import EventScroll from '../components/EventScroll.astro';
+import Outro from '../components/Outro.astro';
+import Icon from '../components/Icon.astro';
+import { cardPdf } from '../data/outro';
+import { site, abs } from '../data/site';
 import { days } from '../data/events';
 import { stopTracks } from '../data/music';
+import '../styles/buttons.css';
 import '../styles/scroll-layer.css';
 
 // The flight, in order. Each clip is a stack of: its last frame (safety net), the video, its first
 // frame (poster, shown until the video is really playing). Only the eager clips load with the page;
 // the rest carry data-src and are fetched while the guest reads the scroll before them.
-const clips = [
+const forward = [
   { id: 'leg1',  eager: true },    // stop 1: closed window -> open
   { id: 'leg2',  eager: true },    //         window -> Hawa Mahal panorama   (day 1 scroll)
   { id: 'leg3a', eager: false },   // stop 2: Hawa Mahal -> city
   { id: 'leg3b', eager: false },   //         city -> Amer                     (day 2 scroll)
   { id: 'leg4a', eager: false },   // stop 3: Amer -> lake
   { id: 'leg4b', eager: false },   //         lake -> Jal Mahal                (day 3 scroll)
+];
+// Back flies the route in reverse: legN-rev.mp4 is legN played backwards, so its first frame is
+// legN's last and its last frame is legN's first, and it reuses legN's two stills.
+const clips = [
+  ...forward.map(c => ({ ...c, video: `${c.id}.mp4`, start: `${c.id}-start.webp`, end: `${c.id}-end.webp` })),
+  ...['leg3a', 'leg3b', 'leg4a', 'leg4b'].map(id => ({
+    id: `${id}-rev`, eager: false, video: `${id}-rev.mp4`, start: `${id}-end.webp`, end: `${id}-start.webp` })),
 ];
 const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src': url };
 ---
@@ -23,8 +35,25 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#a8264a">
-<title>Wedding Invite · Shutter Prototype</title>
+<meta name="theme-color" content={site.themeColor}>
+<meta name="robots" content="noindex, nofollow">
+<title>{site.title}</title>
+<meta name="description" content={site.description}>
+<link rel="canonical" href={abs('/')}>
+<meta property="og:type" content="website">
+<meta property="og:title" content={site.title}>
+<meta property="og:description" content={site.description}>
+<meta property="og:url" content={abs('/')}>
+<meta property="og:image" content={abs(site.ogImage)}>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content={site.ogImageAlt}>
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content={site.title}>
+<meta name="twitter:description" content={site.description}>
+<meta name="twitter:image" content={abs(site.ogImage)}>
+<meta name="twitter:image:alt" content={site.ogImageAlt}>
 <meta name="claude:search" content="A mobile-first animated wedding invitation prototype. A painted Jaipur window with closed shutters and a monogram opens on tap, swinging the shutters wide to reveal the Hawa Mahal in golden light, with music. Resembles a digital shaadi card or e-invite.">
 <style is:global>
   :root { --burgundy:#a8264a; --cream:#fdf3e0; --gold:#ecc478; }
@@ -48,30 +77,60 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
   .layer { position:absolute; inset:0; visibility:hidden; pointer-events:none; }
   .layer.is-first { visibility:visible; }
   .hold { visibility:hidden; }
-  .logo { position:absolute; left:301px; top:125px; width:339px; opacity:0; pointer-events:none;
-          filter:drop-shadow(0 2px 6px rgba(70,0,25,.45)); }
+  /* ---------- first screen: Ganesh ji above the window, the logo and the button below it ----------
+     Laid out against the window as the scene shows it. --u is one scene pixel on screen (the scene
+     is scaled to cover the frame); the window spans scene y 425 to 1300 of 1672 (sill shadow
+     included), so its top on screen is 50cqh - 411u and its bottom 50cqh + 464u.
+     Sizes are given on the 720-wide video stage (x 941/720 in scene pixels): Ganesh ji 150,
+     the logo 300. Where the space is short, the logo shrinks to fit (then Ganesh ji); the
+     button never does. */
+  .door-top, .door-foot { --u:max(calc(100cqw / 941), calc(100cqh / 1672));
+    position:absolute; left:0; right:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    pointer-events:none; }
+  .door-top { top:env(safe-area-inset-top); height:calc(50cqh - 411 * var(--u) - env(safe-area-inset-top)); }
+  .door-foot { --gap:10px; --cta-h:52px; --pad-t:12px; --pad-b:calc(env(safe-area-inset-bottom) + 14px);
+    top:calc(50cqh + 464 * var(--u)); bottom:var(--pad-b); padding-top:var(--pad-t); gap:var(--gap); }
+  .ganesh { display:block; height:auto; opacity:0; user-select:none; -webkit-user-drag:none;
+    width:min(calc(150 * 941 / 720 * var(--u)), calc((50cqh - 411 * var(--u) - env(safe-area-inset-top) - 16px) * 400 / 481)); }
+  /* A very slow, soft gold glow once everything is in (drop-shadow only). */
+  .ganesh.is-glowing { animation:ganesh-glow 4s ease-in-out infinite; }
+  @keyframes ganesh-glow { 0%,100% { filter:drop-shadow(0 0 2px rgba(236,196,120,.22)); }
+                           50% { filter:drop-shadow(0 0 9px rgba(244,208,130,.6)); } }
+  /* The logo (code-only, never baked into an image or video). */
+  .logo { display:block; height:auto; opacity:0; user-select:none; -webkit-user-drag:none;
+    filter:drop-shadow(0 2px 6px rgba(70,0,25,.45));
+    width:min(calc(300 * 941 / 720 * var(--u)),
+              calc((50cqh - 464 * var(--u) - var(--pad-t) - var(--pad-b) - var(--cta-h) - var(--gap)) * 620 / 409)); }
+  .door-foot .cta { opacity:0; pointer-events:auto; flex:none; }
 
   /* Hook: added to #frame while a stop's scroll is up. */
   .scroll-open { }
 
 
-  /* UI in screen space */
-  .ui { position:absolute; left:0; right:0; bottom:calc(env(safe-area-inset-bottom) + 6.5dvh); display:flex; flex-direction:column; align-items:center; gap:14px; }
-  .cta { font-family:"Cormorant Garamond","Playfair Display",Georgia,"Times New Roman",serif; font-weight:600;
-         letter-spacing:.28em; text-transform:uppercase; font-size:clamp(15px,4.4vw,20px); color:var(--cream);
-         padding:16px 38px; border-radius:999px; border:1.5px solid var(--gold);
-         background:linear-gradient(135deg,#7b1736 0%,#5a0f27 100%);
-         box-shadow:0 0 0 5px rgba(236,196,120,.22), 0 10px 28px rgba(40,0,15,.45);
-         cursor:pointer; transition:opacity .5s, transform .5s; animation:pulse 2.6s ease-in-out infinite; }
-  .cta:disabled { opacity:.6; animation:none; }
-  .hint { font-family:"Cormorant Garamond",Georgia,serif; font-style:italic; font-size:clamp(14px,3.8vw,17px); color:rgba(253,243,224,.85); transition:opacity .5s; }
-  .gone { opacity:0 !important; pointer-events:none; transform:translateY(8px); }
-  @keyframes pulse { 0%,100% { box-shadow:0 0 0 5px rgba(236,196,120,.22), 0 10px 28px rgba(40,0,15,.45);} 50% { box-shadow:0 0 0 11px rgba(236,196,120,.08), 0 10px 32px rgba(40,0,15,.5);} }
+  /* The opening button's look is .btn--primary (src/styles/buttons.css); here only its glow. */
+  .cta { animation:glow 2.6s ease-in-out infinite; }
+  .cta:disabled { animation:none; }
+  @keyframes glow { 0%,100% { filter:drop-shadow(0 3px 5px rgba(40,0,15,.35)) drop-shadow(0 0 2px rgba(236,196,120,.5)); }
+                    50% { filter:drop-shadow(0 3px 5px rgba(40,0,15,.35)) drop-shadow(0 0 12px rgba(236,196,120,.85)); } }
 
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-  .mute { position:absolute; top:calc(env(safe-area-inset-top) + 14px); right:14px; width:42px; height:42px; border-radius:50%;
-          border:1px solid rgba(236,196,120,.8); background:rgba(90,15,39,.55); color:var(--cream); font-size:18px; line-height:1;
-          display:none; align-items:center; justify-content:center; cursor:pointer; backdrop-filter:blur(4px); }
+
+  /* Control cluster, top right: Replay, Download, sound. Shown once the door has opened, above
+     every screen. On a phone the three don't fit in one row (nor do the two pills, at 360px), so
+     it is two rows: Replay and the sound button, then Download under them, right-aligned.
+     --dock-space is the room it takes, which the scrolls and the poster leave free.
+     One row where the frame is wide enough. */
+  .frame { --dock-top:calc(env(safe-area-inset-top) + 10px); --dock-space:calc(var(--dock-top) + 48px + 6px + 48px + 10px); }
+  .dock { position:absolute; z-index:20; top:var(--dock-top); right:10px;
+          display:grid; grid-template-areas:"replay sound" "download download"; gap:6px; justify-items:end; align-items:center;
+          pointer-events:none; opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
+  .dock.is-shown { opacity:1; visibility:visible; transition:opacity .6s ease; }
+  .dock > * { pointer-events:auto; }
+  #dockReplay { grid-area:replay; } #dockDownload { grid-area:download; } #sound { grid-area:sound; }
+  @container (min-width: 480px) {
+    .frame > * { --dock-space:calc(var(--dock-top) + 48px + 10px); }
+    .dock { grid-template-areas:"replay download sound"; }
+  }
 </style>
 </head>
 <body>
@@ -80,23 +139,22 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
     <div class="camera" id="camera">
       {clips.map((c, i) => (
         <div class:list={['layer', { 'is-first': i === 0 }]} id={`${c.id}Layer`}>
-          <img class="art clip-end" {...src(c.eager, `/assets/${c.id}-end.webp`)} alt="" draggable="false" />
-          <video class="art" id={c.id} {...src(c.eager, `/assets/${c.id}.mp4`)} muted playsinline preload={c.eager ? 'auto' : 'none'}></video>
-          <img class="art clip-start" {...src(c.eager, `/assets/${c.id}-start.webp`)} alt="" draggable="false" />
+          <img class="art clip-end" {...src(c.eager, `/assets/${c.end}`)} alt="" draggable="false" />
+          <video class="art" id={c.id} {...src(c.eager, `/assets/${c.video}`)} muted playsinline preload={c.eager ? 'auto' : 'none'}></video>
+          <img class="art clip-start" {...src(c.eager, `/assets/${c.start}`)} alt="" draggable="false" />
         </div>
       ))}
       <!-- Back: the previous stop's held frame cross-fades in here, above everything else -->
       <img class="art hold" id="hold" alt="" draggable="false" />
     </div>
-    <!-- Logo is added in code, never baked into the video (CLAUDE.md) -->
-    <img class="logo" id="logo" src="/assets/logo.png" alt="Wedding monogram">
   </div>
 
-  <button class="mute" id="mute" aria-label="Toggle music">♪</button>
-
-  <div class="ui" id="ui">
-    <button class="cta" id="cta" disabled>Loading…</button>
-    <div class="hint" id="hint">Best with sound on</div>
+  <!-- First screen, over the closed window: Ganesh ji on the wall above it; the logo (added in
+       code, never baked into the video, CLAUDE.md) and the button below it. -->
+  <div class="door-top"><img class="ganesh" id="ganesh" src="/assets/ui/ganesh.webp" alt="Ganesh ji" draggable="false"></div>
+  <div class="door-foot">
+    <img class="logo" id="logo" src="/assets/logo.png" alt="Wedding monogram" draggable="false">
+    <button type="button" class="btn btn--primary cta" id="cta" disabled><span>Loading…</span></button>
   </div>
 
   <!-- Event scrolls, one per stop: each unrolls over its stop's held last frame -->
@@ -105,9 +163,22 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
       {days.map((day, i) => <EventScroll day={day} id={`eventScroll${i + 1}`} />)}
     </div>
     <nav class="scroll-nav" id="scrollNav" aria-label="Event days">
-      <button type="button" id="scrollBack" disabled>Back</button>
-      <button type="button" id="scrollNext">Next</button>
+      <button type="button" class="btn btn--secondary" id="scrollBack" disabled><Icon name="prev" /><span>Previous</span></button>
+      <button type="button" class="btn btn--primary" id="scrollNext"><span>Next</span><Icon name="next" /></button>
     </nav>
+  </div>
+
+  <!-- Outro after the last scroll: strips, typewriter, poster (src/components/Outro.astro) -->
+  <Outro />
+
+  <!-- Control cluster (see .dock above). Download is a plain link: the PDF loads only when tapped. -->
+  <div class="dock" id="dock" role="group" aria-label="Invitation controls">
+    <button type="button" class="btn btn--secondary btn--sm" id="dockReplay" aria-label="Replay from the start"><Icon name="replay" /><span>Replay</span></button>
+    <a class="btn btn--secondary btn--sm" id="dockDownload" href={cardPdf} download="Vrinda-Vaibhav-Wedding-Card.pdf" aria-label="Download the card (PDF)"><Icon name="download" /><span>Download</span></a>
+    <button type="button" class="btn-round" id="sound" aria-pressed="true" aria-label="Sound on">
+      <img class="is-on" src="/assets/ui/btn-sound-on.webp" alt="" draggable="false" />
+      <img class="is-off" src="/assets/ui/btn-sound-off.webp" alt="" draggable="false" />
+    </button>
   </div>
 </div>
 

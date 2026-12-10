@@ -1,0 +1,71 @@
+---
+// One day page of the PDF card: the back paper, the title and dates bands, then the day's heading,
+// date, intro and events (roomy rows), vertically centred in the safe area, and at the bottom the
+// venue on the left and the directions QR code on the right. Fills its parent (the page box, an
+// inline-size container). Static: no animation.
+import '@fontsource/cinzel/600.css';
+import '@fontsource/yatra-one/400.css';
+import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import CardBands from './CardBands.astro';
+import EventRows from './EventRows.astro';
+import type { WeddingDay } from '../data/events';
+import { outro } from '../data/outro';
+
+interface Props { day: WeddingDay; }
+const { day } = Astro.props;
+---
+
+<div class="dp">
+  <img class="dp-paper" src="/assets/outro/print/poster-back.jpg" width="1000" height="1777" alt="" />
+  <CardBands />
+  <div class="dp-safe">
+    <div class="dp-main">
+      <p class="dp-dayname">{day.dayName}</p>
+      <p class="dp-date">{day.date}</p>
+      <p class="dp-orn" aria-hidden="true">❖ ❖ ❖</p>
+      {day.intro && <p class="dp-intro">{day.intro}</p>}
+      <EventRows events={day.events} variant="roomy" />
+    </div>
+    <div class="dp-foot">
+      <p class="dp-venue"><span class="dp-venue-label">Venue</span>{outro.venue}</p>
+      <figure class="dp-qr">
+        <img src="/assets/outro/qr.png" width="720" height="720" alt="QR code: directions to the venue" />
+        <figcaption>Scan for directions</figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
+
+<style>
+  .dp { position: absolute; inset: 0; }
+  .dp-paper { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill; }
+
+  /* Safe area inside the border: left 11%, right 11%, top 23%, bottom 13% of the card. */
+  .dp-safe { position: absolute; left: 11%; right: 11%; top: 23%; bottom: 13%;
+    display: flex; flex-direction: column; gap: 2cqi; }
+  .dp-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; }
+  :where(.dp-main p) { margin: 0; }   /* zero specificity: the margins below win */
+  .dp-dayname { font-family: 'Cinzel', serif; font-weight: 600; font-size: 3.6cqi; letter-spacing: .3em; padding-left: .3em;
+    text-transform: uppercase; color: #9a6a12; }
+  .dp-date { font-family: 'Yatra One', serif; font-size: 6.4cqi; line-height: 1.15; color: #6E2545; margin-top: .4cqi; }
+  .dp-orn { font-size: 3cqi; letter-spacing: .35em; padding-left: .35em; color: #b07a1e; margin: 1.6cqi 0 2cqi; }
+  .dp-intro { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; font-size: 4.4cqi;
+    color: #6E2545; margin-bottom: 3cqi; }
+
+  /* Bottom: venue left, QR right, both inside the border. */
+  /* Lifted clear of the bottom stamps, which reach into the border's corners. */
+  .dp-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 3cqi; margin-bottom: 4.5cqi; }
+  .dp-venue { margin: 0; display: flex; flex-direction: column; gap: .6cqi; flex: 1; min-width: 0;
+    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 3.7cqi; line-height: 1.2; color: #6E2545; }
+  .dp-venue-label { font-family: 'Cinzel', serif; font-weight: 600; font-size: 2.8cqi; letter-spacing: .2em;
+    text-transform: uppercase; color: #9a6a12; }
+  /* The QR is shown as is (black on white with its own quiet margin) on a plain cream tile. */
+  .dp-qr { margin: 0; flex: none; display: flex; flex-direction: column; align-items: center; gap: .8cqi;
+    padding: 1.4cqi 1.4cqi 1.2cqi; background: #fdf3e0; border-radius: 1.8cqi;
+    box-shadow: 0 0 0 1px rgba(154, 106, 18, .35); }
+  .dp-qr img { width: 18cqi; height: 18cqi; display: block; image-rendering: pixelated; }
+  .dp-qr figcaption { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 2.5cqi;
+    color: #6E2545; white-space: nowrap; }
+</style>

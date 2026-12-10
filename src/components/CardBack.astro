@@ -1,0 +1,63 @@
+---
+// Back of the card on screen: every day and event from src/data/events.ts, compact, inside the
+// border's safe area (left 11%, right 11%, top 23%, bottom 13% of the card), then the venue once and
+// a "Get directions" link. Fills its parent (the card box, an inline-size container).
+//
+//   lazy  true on the invite: the paper is fetched only once the poster has landed
+//         (data-src-later, see src/scripts/outro.ts).
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cormorant-garamond/600.css';
+import CardBands from './CardBands.astro';
+import EventRows from './EventRows.astro';
+import { days } from '../data/events';
+import { outro } from '../data/outro';
+import { splitDate } from '../lib/dates';
+
+interface Props { lazy?: boolean; }
+const { lazy = true } = Astro.props;
+const src = '/assets/outro/poster-back.webp';
+---
+
+<div class="cb">
+  <img class="cb-paper" {...(lazy ? { 'data-src-later': src } : { src })} width="1000" height="1777" alt="" draggable="false" />
+  <CardBands />
+  <div class="cb-safe">
+    <div class="cb-days">
+      {days.map((day, i) => (
+        <>
+          {i > 0 && <hr class="cb-rule" />}
+          <section class="cb-day">
+            <h3 class="cb-head">{day.dayName} · {splitDate(day.date).dayMonth}</h3>
+            <EventRows events={day.events} variant="compact" />
+          </section>
+        </>
+      ))}
+    </div>
+    <div class="cb-venue">
+      <p class="cb-venue-line"><span class="cb-venue-label">Venue:</span> {outro.venue}</p>
+      <a class="cb-directions" href={outro.venueMapUrl} target="_blank" rel="noopener">Get directions</a>
+    </div>
+  </div>
+</div>
+
+<style>
+  .cb { position: absolute; inset: 0; }
+  /* The back artwork is 1000x1777; it is stretched to exactly the front's box. */
+  .cb-paper { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill;
+    pointer-events: none; user-select: none; }
+
+  .cb-safe { position: absolute; left: 11%; right: 11%; top: 23%; bottom: 13%;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 2cqi; }
+  .cb-days { display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }
+  .cb-head { margin: 0 0 1cqi; font-family: 'Cinzel', serif; font-weight: 600; font-size: 3cqi;
+    letter-spacing: .12em; text-transform: uppercase; color: #9a6a12; text-align: center; }
+  .cb-rule { width: 100%; height: 0; border: 0; border-top: 1px solid rgba(154, 106, 18, .55); margin: 2cqi 0; }
+
+  .cb-venue { display: flex; flex-direction: column; align-items: center; gap: .8cqi; text-align: center; }
+  .cb-venue-line { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
+    font-size: 3.1cqi; line-height: 1.2; color: #6E2545; }
+  .cb-venue-label { color: #9a6a12; }
+  .cb-directions { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 3.1cqi;
+    color: #8a3a2a; text-decoration: underline; text-underline-offset: .25em;
+    padding: .6cqi 2cqi; }
+</style>

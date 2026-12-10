@@ -1,0 +1,68 @@
+---
+// Front of the card: the poster with its live text. Fills its parent, which must be the card box and
+// an inline-size container (sizes are in cqi of the card's width; positions in % of the card).
+//
+//   animated  true on the invite: letters start hidden and are typed on by src/scripts/outro.ts,
+//             the date and welcome lines fade in, the signboard shimmers.
+//             false for the PDF: everything in its final state, no shimmer.
+//   lazy      true on the invite: the image is fetched only when the outro is preloaded (data-src).
+import '@fontsource/yatra-one/400.css';
+import '@fontsource/cinzel/600.css';
+import { outro } from '../data/outro';
+
+interface Props { animated?: boolean; lazy?: boolean; }
+const { animated = true, lazy = true } = Astro.props;
+// The PDF uses a JPEG copy: Chrome stores WebP in a PDF uncompressed, but passes JPEG straight through.
+const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg';
+---
+
+<div class:list={['cf', { 'cf--static': !animated }]}>
+  <img class="cf-paper" {...(lazy ? { 'data-src': src } : { src })} width="1000" height="1774"
+       alt={`${outro.names}, ${outro.date}, ${outro.place}`} draggable="false" />
+  <h1 class="o-title" aria-label={outro.names}>
+    {outro.titleLines.map((line, i) => (
+      <span class={`o-line o-line--${i + 1}`} aria-hidden="true">
+        {[...line].map(ch => <span class:list={['o-ch', { 'is-on': !animated }]}>{ch}</span>)}
+      </span>
+    ))}
+  </h1>
+  <p class="o-flourish">{outro.date} · {outro.place}</p>
+  <p class="o-welcome">{outro.welcome}</p>
+  {animated && <div class="o-shimmer" aria-hidden="true"><div class="o-shimmer-band"></div></div>}
+</div>
+
+<style>
+  .cf { position: absolute; inset: 0; }
+  .cf-paper { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; }
+
+  /* Title band: left 25%, width 50%, top 1.5%, height 12.5%. Bride and groom share one size;
+     "weds" is smaller, between them. */
+  .o-title { position: absolute; left: 25%; width: 50%; top: 1.5%; height: 12.5%; margin: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-family: 'Yatra One', serif; font-weight: 400; color: #6E2545; line-height: 1;
+    text-align: center; white-space: pre; }
+  .o-line--1, .o-line--3 { font-size: 8.6cqi; }
+  .o-line--2 { font-size: 4.6cqi; color: #8a3a2a; margin: -.2cqi 0 -.4cqi; }
+  .o-ch { opacity: 0; display: inline-block; }
+  .o-ch.is-on { opacity: 1; }
+
+  /* Flourish band: left 12%, width 76%, top 16.35%, height 3.1% (centred on the ribbon, 291–345px of 1777). */
+  .o-flourish { position: absolute; left: 12%; width: 76%; top: 16.35%; height: 3.1%; margin: 0;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+    font-family: 'Cinzel', serif; font-weight: 600; font-size: 3.4cqi; letter-spacing: .06em; color: #9a6a12;
+    opacity: 0; }
+
+  /* The empty parchment strip under the picture frame, right of the bottom-left stamp. */
+  .o-welcome { position: absolute; left: 25%; width: 72%; top: 94.4%; height: 5%; margin: 0;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+    font-family: 'Yatra One', serif; font-weight: 400; font-size: 3.45cqi; color: #6E2545; opacity: 0; }
+
+  .cf--static .o-flourish, .cf--static .o-welcome { opacity: 1; }
+
+  /* A soft gold sweep over the JAIPUR JUNCTION board (slightly slanted top edge). */
+  .o-shimmer { position: absolute; left: 8.8%; top: 68.1%; width: 27%; height: 8.7%; overflow: hidden;
+    clip-path: polygon(0 0, 100% 14%, 100% 97%, 0 100%); pointer-events: none; }
+  .o-shimmer-band { position: absolute; inset: -20% auto -20% 0; width: 60%; transform: translateX(-120%);
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 238, 180, 0) 20%, rgba(255, 240, 190, .75) 50%, rgba(255, 238, 180, 0) 80%, transparent 100%);
+    mix-blend-mode: screen; }
+</style>
