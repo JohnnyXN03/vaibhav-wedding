@@ -500,11 +500,15 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   // Loading screen first (plain burgundy, the logo, a gold bar and "Loading 37%"): every file
   // downloads behind it (assets.ts). When the last is in, it fades into the closed door, and
   // Ganesh ji, the logo and "Tap to open" appear; the tap then opens at once.
+  // It stays up for at least SPLASH_MIN_MS from page start, so on a fast connection it doesn't just
+  // flash: the bar then fills smoothly over that time, never ahead of the real download. On a slow
+  // connection it simply follows the download.
   const splash = $('splash'), splashFill = splash.querySelector<HTMLElement>('.splash-bar > i')!;
   const splashLabel = splash.querySelector<HTMLElement>('.splash-label')!;
   const SPLASH_FADE_MS = 600;
-  let shownPct = -1;
-  function showProgress(k: number) {
+  const SPLASH_MIN_MS = 3000;
+  let shownPct = -1, realK = 0;
+  function drawProgress(k: number) {
     splashFill.style.setProperty('--k', String(k));
     const pct = Math.floor(k * 100);
     if (pct === shownPct) return;
@@ -512,7 +516,16 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     splashLabel.textContent = `${pct}%`;
     splash.setAttribute('aria-valuenow', String(pct));
   }
-  const everything = preloadAll(showProgress).then(() => {
+  // The bar shows the smaller of the real progress and the time elapsed of the minimum.
+  const splashFilled = new Promise<void>(resolve => {
+    const tick = () => {
+      const k = Math.min(realK, performance.now() / SPLASH_MIN_MS);
+      drawProgress(k);
+      if (k >= 1) resolve(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const everything = preloadAll(k => { realK = k; }).then(() => {
     // The opening's two clips and the music get their (in-memory) files now, ready for the tap.
     load(leg1); load(leg2);
     if (!music.getAttribute('src')) { music.src = assetUrl(music.dataset.src!); music.preload = 'auto'; }
@@ -544,6 +557,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
         await arrive(i);
         return;
       }
+      await splashFilled;
+      await new Promise(r => setTimeout(r, 250));   // the bar's last step (.25s) reaches the end
       cta.disabled = false;
       await hideSplash();
       showDoorUI(true);
