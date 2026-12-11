@@ -19,13 +19,16 @@
   --bh: 52px;
   --cap: calc(var(--bh) * 140 / 199);
   --ink: #6E2545;
+  --fill: #f5e6c8;
   --lift: drop-shadow(0 3px 5px rgba(40, 0, 15, .35));
   box-sizing: border-box;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   height: var(--bh); min-height: 48px; margin: 0; padding: 0 2px;
   border-style: solid; border-color: transparent; border-width: 0 var(--cap);
   border-image: url('/assets/ui/btn-cream.webp') 0 140 fill / 0 var(--cap) / 0 stretch;
-  background: none; color: var(--ink);
+  /* Until the painted shell has loaded (slow networks), the label still sits on its colour: the
+     fill covers only the middle (content box), which the shell's opaque middle later hides. */
+  background: var(--fill) content-box; color: var(--ink);
   font-family: 'Cinzel', Georgia, serif; font-weight: 600; font-size: 15px; letter-spacing: .03em; line-height: 1;
   text-decoration: none; text-transform: none; white-space: nowrap;
   cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
@@ -34,7 +37,7 @@
   filter: var(--lift);
   transition: transform 120ms ease, filter 120ms ease, outline-color 120ms ease, opacity 120ms ease;
 }
-.btn--primary { --ink: #fdf3e0;
+.btn--primary { --ink: #fdf3e0; --fill: #7a1836;
   border-image-source: url('/assets/ui/btn-burgundy.webp'); }
 .btn--sm { --bh: 48px; }
 

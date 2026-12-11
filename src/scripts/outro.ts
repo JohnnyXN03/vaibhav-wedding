@@ -14,6 +14,7 @@
 // Reduced motion: straight to the final poster with a simple fade; the card cross-fades instead
 // of turning.
 
+import { assetUrl } from './assets';
 const STRIP = { gap: 500, ms: 600, ease: 'cubic-bezier(0.16, 0.84, 0.3, 1)' };
 const POP = { ms: 450, ease: 'cubic-bezier(0.34, 1.56, 0.64, 1)' };
 const HOLD_MS = 1600;
@@ -77,7 +78,7 @@ export function createOutro(root: HTMLElement): OutroController {
 
   function preload(): Promise<void> {
     ready ??= (async () => {
-      for (const img of images) if (img.dataset.src) { img.src = img.dataset.src; delete img.dataset.src; }
+      for (const img of images) if (img.dataset.src) { img.src = assetUrl(img.dataset.src); delete img.dataset.src; }
       const fonts = document.fonts
         ? Promise.all([
             document.fonts.load('400 1em "Rozha One"', 'savethe तारीख'),
@@ -95,7 +96,7 @@ export function createOutro(root: HTMLElement): OutroController {
   let backReady: Promise<void> | undefined;
   function loadBack(): Promise<void> {
     backReady ??= Promise.all(later.map(img => {
-      if (img.dataset.srcLater) { img.src = img.dataset.srcLater; delete img.dataset.srcLater; }
+      if (img.dataset.srcLater) { img.src = assetUrl(img.dataset.srcLater); delete img.dataset.srcLater; }
       return img.decode().catch(() => {});
     })).then(() => {});
     return backReady;

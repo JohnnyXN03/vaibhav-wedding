@@ -1,9 +1,9 @@
 // Unroll / roll-up controller for <EventScroll>.
 //
-// One number drives the whole unroll: --p on .es-stage, from 0 (rolled up) to 1 (open).
-// CSS turns it into the body's clip-path and the bottom roller's translateY, so the two can
-// never drift apart. Where the browser can't animate a registered custom property, both are
-// animated with identical WAAPI timings instead.
+// --p on .es-stage is the resting state (0 rolled up, 1 open); CSS turns it into the pieces'
+// transforms. The unroll animates those same transforms directly, all with identical timing:
+// transforms run on the GPU compositor, so the motion stays smooth on phones even while the
+// page is busy (an animated custom property would be recomputed on the main thread each frame).
 
 const PAUSE_MS = 250;
 const UNROLL_MS = 2400;
@@ -28,25 +28,15 @@ export interface ScrollController {
 
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// @property --p is declared in EventScroll.astro; this confirms the browser honours it.
-function canAnimateP(el: HTMLElement): boolean {
-  if (!(window.CSS && 'registerProperty' in CSS)) return false;
-  const a = el.animate([{ '--p': '0' }, { '--p': '1' }] as Keyframe[], { duration: 1000 });
-  a.pause(); a.currentTime = 500;
-  const mid = parseFloat(getComputedStyle(el).getPropertyValue('--p'));
-  a.cancel();
-  return Math.abs(mid - 0.5) < 0.01;
-}
-
 const done = (a: Animation) => a.finished.then(() => {}, () => {});   // cancelled counts as done
 
 export function createScroll(root: HTMLElement): ScrollController {
   const stage = root.querySelector<HTMLElement>('.es-stage')!;
   const body = root.querySelector<HTMLElement>('.es-body')!;
+  const bodyIn = root.querySelector<HTMLElement>('.es-body-in')!;
   const roller = root.querySelector<HTMLElement>('.es-bottom')!;
   const text = root.querySelector<HTMLElement>('.es-content')!;
   const lines = [...text.querySelectorAll<HTMLElement>(LINES)];
-  let useP: boolean | undefined;   // decided on first open, when the scroll is rendered
   let running: Animation[] = [];
   let isOpen = false;
 
@@ -56,21 +46,22 @@ export function createScroll(root: HTMLElement): ScrollController {
   // Set the resting state without animation.
   function settle(p: 0 | 1) {
     stage.style.setProperty('--p', String(p));
+    stage.classList.toggle('is-settled', p === 1);   // the shadow, only while still and open
     text.style.opacity = p ? '1' : '0';
     root.style.opacity = '';
   }
 
-  // Animate --p (or its two effects) from `from` to `to`.
+  // Animate from p = `from` to p = `to`: the same four transforms the CSS derives from --p.
   function roll(from: number, to: number, opts: KeyframeAnimationOptions): Animation {
-    useP ??= canAnimateP(stage);
-    if (useP) {
-      return keep(stage.animate([{ '--p': String(from) }, { '--p': String(to) }] as Keyframe[], opts));
-    }
-    // Fallback: two animations with identical timing, started in the same frame.
-    const clip = (p: number) => `inset(0 0 calc((1 - ${p}) * 100%) 0)`;
-    const slide = (p: number) => `translateY(calc(${p} * var(--body-h)))`;
-    keep(body.animate([{ clipPath: clip(from) }, { clipPath: clip(to) }], opts));
-    return keep(roller.animate([{ transform: slide(from) }, { transform: slide(to) }], opts));
+    stage.classList.remove('is-settled');
+    const parts: [HTMLElement, (p: number) => string][] = [
+      [body, p => `translateY(${(p - 1) * 100}%)`],
+      [bodyIn, p => `translateY(${(1 - p) * 100}%)`],
+      [roller, p => `translateY(${p * 1216 / 117 * 100}%)`],
+    ];
+    let last!: Animation;
+    for (const [el, at] of parts) last = keep(el.animate([{ transform: at(from) }, { transform: at(to) }], opts));
+    return last;
   }
 
   // Write the lines in, starting at `start` ms. Returns the last line's animation.

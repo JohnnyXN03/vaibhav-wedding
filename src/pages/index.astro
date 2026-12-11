@@ -8,6 +8,8 @@ import { days } from '../data/events';
 import { stopTracks } from '../data/music';
 import '../styles/buttons.css';
 import '../styles/scroll-layer.css';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // The flight, in order. Each clip is a stack of: its last frame (safety net), the video, its first
 // frame (poster, shown until the video is really playing). Only the eager clips load with the page;
@@ -28,6 +30,18 @@ const clips = [
     id: `${id}-rev`, eager: false, video: `${id}-rev.mp4`, start: `${id}-end.webp`, end: `${id}-start.webp` })),
 ];
 const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src': url };
+
+// Downloaded up front behind the first screen's progress bar (src/scripts/assets.ts): every
+// video (none is in the HTML), every still not already on the first screen, the outro's images
+// and the music. Sizes are read here so the bar moves by bytes, not by file count.
+const outroImages = ['outro-strip-1.webp', 'outro-strip-2.webp', 'outro-strip-3.webp', 'typewriter.webp', 'poster.webp', 'poster-back.webp']
+  .map(f => `/assets/outro/${f}`);
+const manifest = [...new Set([
+  ...clips.map(c => `/assets/${c.video}`),
+  ...clips.filter(c => !c.eager).flatMap(c => [`/assets/${c.start}`, `/assets/${c.end}`]),
+  ...outroImages,
+  ...new Set(stopTracks),
+])].map(url => ({ url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
 ---
 
 <!doctype html>
@@ -54,6 +68,8 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
 <meta name="twitter:description" content={site.description}>
 <meta name="twitter:image" content={abs(site.ogImage)}>
 <meta name="twitter:image:alt" content={site.ogImageAlt}>
+<link rel="preload" as="image" href="/assets/ui/btn-burgundy.webp">
+<link rel="preload" as="image" href="/assets/ui/btn-cream.webp">
 <meta name="claude:search" content="A mobile-first animated wedding invitation prototype. A painted Jaipur window with closed shutters and a monogram opens on tap, swinging the shutters wide to reveal the Hawa Mahal in golden light, with music. Resembles a digital shaadi card or e-invite.">
 <style is:global>
   :root { --burgundy:#a8264a; --cream:#fdf3e0; --gold:#ecc478; }
@@ -110,26 +126,45 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
   /* The opening button's look is .btn--primary (src/styles/buttons.css); here only its glow. */
   .cta { animation:glow 2.6s ease-in-out infinite; }
   .cta:disabled { animation:none; }
+
+  /* Loading screen, over everything until every file has downloaded (opening.ts, assets.ts):
+     plain burgundy, the logo (code-only), a thin gold bar and the percentage. */
+  .splash { position:absolute; inset:0; z-index:40; background:#b52540;   /* the gate's painted wall */
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .splash.is-done { opacity:0; visibility:hidden; pointer-events:none;
+    transition:opacity var(--fade,.6s) ease, visibility 0s var(--fade,.6s); }
+  .splash-logo { width:min(52cqw, 230px); height:auto; display:block; user-select:none; -webkit-user-drag:none;
+    filter:drop-shadow(0 2px 6px rgba(70,0,25,.45)); }
+  .splash-bar { position:relative; width:min(56cqw, 220px); height:3px; border-radius:2px; overflow:hidden;
+    background:rgba(253,243,224,.22); }
+  .splash-bar > i { position:absolute; inset:0; background:#ecc478; transform-origin:0 50%;
+    transform:scaleX(var(--k,0)); transition:transform .25s linear; }
+  .splash-text { margin:0; padding:0 24px; text-align:center; font-family:'Cormorant Garamond',Georgia,serif;
+    font-style:italic; font-weight:400; font-size:18px; line-height:1.35; color:#fdf3e0; }
+  .splash-label { margin:-8px 0 0; font-family:'Cinzel',Georgia,serif; font-weight:600; font-size:15px; letter-spacing:.08em;
+    color:rgba(253,243,224,.88); font-variant-numeric:tabular-nums; }
   @keyframes glow { 0%,100% { filter:drop-shadow(0 3px 5px rgba(40,0,15,.35)) drop-shadow(0 0 2px rgba(236,196,120,.5)); }
                     50% { filter:drop-shadow(0 3px 5px rgba(40,0,15,.35)) drop-shadow(0 0 12px rgba(236,196,120,.85)); } }
 
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-  /* Control cluster, top right: Replay, Download, sound. Shown once the door has opened, above
-     every screen. On a phone the three don't fit in one row (nor do the two pills, at 360px), so
-     it is two rows: Replay and the sound button, then Download under them, right-aligned.
-     --dock-space is the room it takes, which the scrolls and the poster leave free.
+  /* Control cluster, shown once the door has opened, above every screen: the sound button and
+     Download in the top-left corner, Replay in the top-right. On a phone the three don't fit in
+     one row (each pill keeps its full lotus caps and 15px text), so Download sits under the sound
+     button. --dock-space is the room it takes, which the scrolls and the poster leave free.
      One row where the frame is wide enough. */
   .frame { --dock-top:calc(env(safe-area-inset-top) + 10px); --dock-space:calc(var(--dock-top) + 48px + 6px + 48px + 10px); }
-  .dock { position:absolute; z-index:20; top:var(--dock-top); right:10px;
-          display:grid; grid-template-areas:"replay sound" "download download"; gap:6px; justify-items:end; align-items:center;
+  .dock { position:absolute; z-index:20; top:var(--dock-top); left:10px; right:10px;
+          display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"sound . replay" "download download ."; gap:6px;
+          justify-items:start; align-items:center;
           pointer-events:none; opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
   .dock.is-shown { opacity:1; visibility:visible; transition:opacity .6s ease; }
   .dock > * { pointer-events:auto; }
-  #dockReplay { grid-area:replay; } #dockDownload { grid-area:download; } #sound { grid-area:sound; }
+  #sound { grid-area:sound; } #dockDownload { grid-area:download; } #dockReplay { grid-area:replay; justify-self:end; }
   @container (min-width: 480px) {
     .frame > * { --dock-space:calc(var(--dock-top) + 48px + 10px); }
-    .dock { grid-template-areas:"replay download sound"; }
+    .dock { grid-template-columns:auto auto 1fr auto; grid-template-areas:"sound download . replay"; }
   }
 </style>
 </head>
@@ -140,7 +175,7 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
       {clips.map((c, i) => (
         <div class:list={['layer', { 'is-first': i === 0 }]} id={`${c.id}Layer`}>
           <img class="art clip-end" {...src(c.eager, `/assets/${c.end}`)} alt="" draggable="false" />
-          <video class="art" id={c.id} {...src(c.eager, `/assets/${c.video}`)} muted playsinline preload={c.eager ? 'auto' : 'none'}></video>
+          <video class="art" id={c.id} data-src={`/assets/${c.video}`} muted playsinline preload="none"></video>
           <img class="art clip-start" {...src(c.eager, `/assets/${c.start}`)} alt="" draggable="false" />
         </div>
       ))}
@@ -154,7 +189,7 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
   <div class="door-top"><img class="ganesh" id="ganesh" src="/assets/ui/ganesh.webp" alt="Ganesh ji" draggable="false"></div>
   <div class="door-foot">
     <img class="logo" id="logo" src="/assets/logo.png" alt="Wedding monogram" draggable="false">
-    <button type="button" class="btn btn--primary cta" id="cta" disabled><span>Loading…</span></button>
+    <button type="button" class="btn btn--primary cta" id="cta" disabled><span>Tap to open</span></button>
   </div>
 
   <!-- Event scrolls, one per stop: each unrolls over its stop's held last frame -->
@@ -171,18 +206,27 @@ const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src'
   <!-- Outro after the last scroll: strips, typewriter, poster (src/components/Outro.astro) -->
   <Outro />
 
+  <!-- Loading screen (see .splash above). -->
+  <div class="splash" id="splash" role="progressbar" aria-label="Loading the invitation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <img class="splash-logo" src="/assets/logo.png" alt="Vrinda and Vaibhav" draggable="false">
+    <p class="splash-text">Please wait.<br>The wedding card experience is loading.</p>
+    <div class="splash-bar" aria-hidden="true"><i></i></div>
+    <p class="splash-label" aria-hidden="true">0%</p>
+  </div>
+
   <!-- Control cluster (see .dock above). Download is a plain link: the PDF loads only when tapped. -->
   <div class="dock" id="dock" role="group" aria-label="Invitation controls">
-    <button type="button" class="btn btn--secondary btn--sm" id="dockReplay" aria-label="Replay from the start"><Icon name="replay" /><span>Replay</span></button>
-    <a class="btn btn--secondary btn--sm" id="dockDownload" href={cardPdf} download="Vrinda-Vaibhav-Wedding-Card.pdf" aria-label="Download the card (PDF)"><Icon name="download" /><span>Download</span></a>
     <button type="button" class="btn-round" id="sound" aria-pressed="true" aria-label="Sound on">
       <img class="is-on" src="/assets/ui/btn-sound-on.webp" alt="" draggable="false" />
       <img class="is-off" src="/assets/ui/btn-sound-off.webp" alt="" draggable="false" />
     </button>
+    <a class="btn btn--secondary btn--sm" id="dockDownload" href={cardPdf} download="Vrinda-Vaibhav-Wedding-Card.pdf" aria-label="Download the card (PDF)"><Icon name="download" /><span>Download</span></a>
+    <button type="button" class="btn btn--secondary btn--sm" id="dockReplay" aria-label="Replay from the start"><Icon name="replay" /><span>Replay</span></button>
   </div>
 </div>
 
-<audio id="music" src={stopTracks[0]} loop preload="auto"></audio>
+<audio id="music" data-src={stopTracks[0]} loop preload="none"></audio>
+<script type="application/json" id="assetManifest" set:html={JSON.stringify(manifest)}></script>
 
 <script>
   import '../scripts/opening.ts';

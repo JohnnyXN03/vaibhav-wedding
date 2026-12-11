@@ -22,6 +22,7 @@
 
 import { createScroll, type ScrollController } from './event-scroll';
 import { createOutro } from './outro';
+import { preloadAll, assetUrl } from './assets';
 import { days } from '../data/events';
 import { stopTracks } from '../data/music';
 
@@ -72,13 +73,17 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
       fadeRaf = requestAnimationFrame(step);
     });
   }
-  function startMusic() { music.volume = 0; music.play().catch(() => {}); fadeVolume(.75, 2600); }
+  function startMusic() {
+    if (!music.getAttribute('src')) music.src = assetUrl(music.dataset.src!);
+    music.volume = 0; music.play().catch(() => {}); fadeVolume(.75, 2600);
+  }
   // Per-stop track hook (src/data/music.ts): a different file fades across; the same file keeps playing.
   async function setTrack(url: string) {
-    if (new URL(url, location.href).href === music.src) return;
+    const next = assetUrl(url);
+    if (next === music.src || new URL(url, location.href).href === music.src) return;
     const playing = !music.paused;
     await fadeVolume(0, 700);
-    music.src = url;
+    music.src = next;
     if (playing) { music.play().catch(() => {}); fadeVolume(.75, 1800); }
   }
   function setSound(on: boolean) {
@@ -127,12 +132,43 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   }
   const clip = (id: string) => clips.get(id)!;
 
-  // Clips after stop 1 aren't part of the first page load (they carry data-src); this fetches them.
+  // Media carry data-src and get a src only when needed: by then every file has been downloaded
+  // (assets.ts), so assetUrl() hands back its in-memory blob: URL and nothing touches the network.
   function load(c: Clip) {
-    for (const el of [c.start, c.end, c.video]) {
-      if (el.dataset.src) { el.src = el.dataset.src; delete el.dataset.src; }
-    }
-    c.video.preload = 'auto';
+    for (const el of [c.start, c.end]) if (el.dataset.src && !el.getAttribute('src')) el.src = assetUrl(el.dataset.src);
+    if (!c.video.getAttribute('src')) { c.video.src = assetUrl(c.video.dataset.src!); c.video.preload = 'auto'; }
+  }
+  // A phone has only a few video decoders and little graphics memory: when they run out, Android
+  // Chrome stops drawing parts of the page. So only the clip on screen and the next one or two
+  // keep a video loaded; every other video is emptied (its file stays in memory, so re-loading
+  // it later is instant).
+  function release(c: Clip) {
+    if (c.live || !c.video.getAttribute('src')) return;
+    c.video.pause();
+    c.video.removeAttribute('src');
+    c.video.load();
+  }
+  // Never the clip on screen: holdOnStill() frees that one once its still has taken over.
+  function releaseAllBut(...keep: Clip[]) {
+    for (const c of clips.values()) if (!keep.includes(c) && c !== shown) release(c);
+  }
+  // The clip under the one now on screen is fully covered: hide its layer and free its video.
+  let shown: Clip | undefined;
+  function retire(c: Clip) {
+    if (c === shown || c.live) return;
+    c.layer.classList.remove('is-first');   // leg 1's layer is shown by this class until it is covered
+    c.layer.style.visibility = '';
+    release(c);
+  }
+  // At a stop: show the clip's last frame as its still image instead of the paused video, and free
+  // the video. The still is the same frame, so nothing visibly changes.
+  async function holdOnStill(c: Clip) {
+    load(c);
+    await c.end.decode().catch(() => {});
+    if (c.live || shown !== c) return;
+    c.start.style.visibility = 'hidden';
+    c.video.style.display = 'none';
+    release(c);
   }
   // Make a clip actually buffer ahead of time. iOS often fetches only metadata for preload="auto";
   // a muted play-then-pause makes it download. The layer stays hidden meanwhile.
@@ -160,11 +196,13 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     if (fadeIn) await c.start.decode().catch(() => {});   // never fade in a half-loaded poster
     if (me !== run) return;
     c.layer.style.visibility = 'visible';
+    const prev = shown; shown = c;
     // The clip starts moving as its cross-fade begins, so motion carries straight through the seam
     // instead of pausing on two stills; its poster covers it until the first frame is painted.
     const fade = fadeIn
       ? done(c.layer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: SEAM_MS, easing: 'ease-in-out' }))
       : Promise.resolve();
+    fade.then(() => { if (prev && prev !== c && me === run) retire(prev); });
     onStart?.();
     if (reduce) { await fade; return still(c); }
     c.live = true;
@@ -218,8 +256,10 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   /* ---------- slow zoom on a held frame ---------- */
   let zoom: Animation | undefined;
+  // Off: on phones a slow zoom of the whole scene re-rasterises it every frame and reads as shaking.
+  const ZOOM_ON = false;
   function startZoom() {
-    if (reduce) return;
+    if (reduce || !ZOOM_ON) return;
     zoom?.cancel();
     zoom = camera.animate([{ transform: 'scale(1)' }, { transform: `scale(${ZOOM.to})` }], { duration: ZOOM.ms, easing: 'ease-in-out', fill: 'forwards' });
   }
@@ -252,9 +292,14 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     current = i;
     startZoom();
     setTrack(stopTracks[i] ?? stopTracks[0]);
-    STOPS[i + 1]?.clips.forEach(id => prime(clip(id)));   // downloads while the guest reads
-    if (i > 0) backClips(i).forEach(id => prime(clip(id)));   // and the way back, for Back
-    if (i === last) outroCtl.preload();                    // the outro's images and fonts, likewise
+    // Ready the first clip each way (Next, and Back from stop 2 on) and free every other video;
+    // the clip on screen gives way to its still. Second clips load once the first one starts.
+    const ahead = [STOPS[i + 1] && clip(STOPS[i + 1].clips[0]), i > 0 && clip(backClips(i)[0])]
+      .filter((c): c is Clip => !!c);
+    if (shown) holdOnStill(shown);
+    releaseAllBut(...ahead);
+    ahead.forEach(prime);
+    if (i === last) outroCtl.preload();                    // the outro's images and fonts
     frame.classList.add('scroll-open');
     await scrolls[i].open();
     if (me !== run) return;
@@ -280,7 +325,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     const to = current + 1;
     await leave();
     const [a, b] = STOPS[to].clips.map(clip);
-    if (live()) await playClip(a, true);
+    if (live()) releaseAllBut(a, b);
+    if (live()) await playClip(a, true, () => prime(b));
     if (live()) await playClip(b, true);
     if (live()) await arrive(to);
   });
@@ -292,14 +338,15 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     await leave();
     // Fly back: the same leg in reverse, with the same cross-faded seams as going forward.
     const [a, b] = backClips(from).map(clip);
-    if (live()) await playClip(a, true);
+    if (live()) releaseAllBut(a, b);
+    if (live()) await playClip(a, true, () => prime(b));
     if (live()) await playClip(b, true);
     if (live()) await arrive(to);
   });
 
   async function showHold(i: number, fadeMs: number) {
     hold.getAnimations().forEach(a => a.cancel());
-    hold.src = STOPS[i].hold;
+    hold.src = assetUrl(STOPS[i].hold);
     await hold.decode().catch(() => {});
     toTop(hold);
     hold.style.visibility = 'visible';
@@ -313,6 +360,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   /* ---------- opening ---------- */
   let started = false;
 
+  // The button appears only after the loading screen, when everything is in: the tap opens at once.
   cta.addEventListener('click', async () => {
     if (started) return; started = true;
     startMusic();                          // inside the tap
@@ -359,7 +407,9 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
       if (c.video.readyState > 0) c.video.currentTime = 0;
       waiting?.();   // let a flight that was waiting on this clip see the new run and stop
     }
-    z = 1;
+    z = 1; shown = undefined;
+    clip('leg1').layer.classList.add('is-first');   // the closed door again
+    releaseAllBut();
     setTrack(stopTracks[0]);
   }
   $('dockReplay').addEventListener('click', async () => {
@@ -376,10 +426,36 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   const stopParam = new URLSearchParams(location.search).get('stop');
   const jump = stopParam === 'outro' || stopParam === 'back' ? STOPS.length + 1 : Number(stopParam);
   const leg1 = clip('leg1'), leg2 = clip('leg2');
-  // Don't wait on the videos here: iOS won't fetch them before a tap, so waiting could hang forever.
-  Promise.all([leg1.start, leg1.end, leg2.start, leg2.end, ganesh, logo].map(img => img.decode().catch(() => {})))
+  // Loading screen first (plain burgundy, the logo, a gold bar and "Loading 37%"): every file
+  // downloads behind it (assets.ts). When the last is in, it fades into the closed door, and
+  // Ganesh ji, the logo and "Tap to open" appear; the tap then opens at once.
+  const splash = $('splash'), splashFill = splash.querySelector<HTMLElement>('.splash-bar > i')!;
+  const splashLabel = splash.querySelector<HTMLElement>('.splash-label')!;
+  const SPLASH_FADE_MS = 600;
+  let shownPct = -1;
+  function showProgress(k: number) {
+    splashFill.style.setProperty('--k', String(k));
+    const pct = Math.floor(k * 100);
+    if (pct === shownPct) return;
+    shownPct = pct;
+    splashLabel.textContent = `${pct}%`;
+    splash.setAttribute('aria-valuenow', String(pct));
+  }
+  const everything = preloadAll(showProgress).then(() => {
+    // The opening's two clips and the music get their (in-memory) files now, ready for the tap.
+    load(leg1); load(leg2);
+    if (!music.getAttribute('src')) { music.src = assetUrl(music.dataset.src!); music.preload = 'auto'; }
+  });
+  function hideSplash(fadeMs = SPLASH_FADE_MS): Promise<void> {
+    splash.setAttribute('aria-valuenow', '100');
+    splash.style.setProperty('--fade', `${fadeMs}ms`);
+    splash.classList.add('is-done');
+    return new Promise(r => setTimeout(r, fadeMs));
+  }
+  Promise.all([everything, ...[leg1.start, ganesh, logo].map(img => img.decode().catch(() => {}))])
     .then(async () => {
       if (jump >= 1 && jump <= STOPS.length + 1) {
+        hideSplash(0);
         // Test shortcut: straight to a stop's held frame and scroll (or, past the last stop, to the
         // outro over the last stop's frame). Music starts on the first touch.
         started = true;
@@ -397,8 +473,10 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
         await arrive(i);
         return;
       }
-      cta.disabled = false; cta.querySelector('span')!.textContent = 'Tap to open';
+      cta.disabled = false;
+      await hideSplash();
       showDoorUI(true);
       document.documentElement.dataset.ready = '1';
+      document.documentElement.dataset.loaded = '1';
     });
 })();
