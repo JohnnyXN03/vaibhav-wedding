@@ -62,6 +62,8 @@ const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg
     font-family: 'Yatra One', serif; font-weight: 400; font-size: 3.45cqi; color: #6E2545; opacity: 0; }
 
   .cf--static .o-flourish, .cf--static .o-welcome { opacity: 1; }
+  /* The PDF keeps the welcome line on one line: sized to sit inside its band. */
+  .cf--static .o-welcome { font-size: 3.25cqi; }
 
   /* On screen (not the PDF, .cf--static) no text is under 14px. The date line keeps one line by
      dropping ", India" below a 430px-wide poster; the welcome line may take two lines. */
