@@ -261,8 +261,14 @@ const splashObjects = [
       // Reduced motion: the peacock only. Inline, so it runs during page parse, not after the
       // main bundle (which a slow connection can hold back for seconds); stops once the splash
       // has gone (.is-done, set by opening.ts).
+      // The loading screen leaves at the end of a turn, once every object that loaded has had a
+      // full turn and opening.ts says loading is done (data-can-leave): then the last object stays
+      // put and 'splash:leave' fires. window.__splash gives opening.ts the timing for its bar.
       (() => {
         const splash = document.getElementById('splash');
+        const PERIOD = 1400;
+        window.__splash = { t0: performance.now(), period: PERIOD };
+        const shown = new Set();
         const objs = [...splash.querySelectorAll('.splash-obj')];
         const ready = o => { const img = o.querySelector('img'); return img.complete && img.naturalWidth > 0; };
         let at = 0;
@@ -280,8 +286,15 @@ const splashObjects = [
         if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
         const timer = setInterval(() => {
           if (splash.classList.contains('is-done')) { clearInterval(timer); return; }
+          if (ready(objs[at])) shown.add(at);   // the object on show has just had its full turn
+          const allShown = objs.every((o, i) => shown.has(i) || !ready(o));
+          if (allShown && splash.dataset.canLeave === '1') {
+            clearInterval(timer);
+            splash.dispatchEvent(new Event('splash:leave'));
+            return;
+          }
           next();
-        }, 1400);
+        }, PERIOD);
       })();
     </script>
     <p class="splash-text">Please wait.<br>The wedding card experience is loading.</p>
