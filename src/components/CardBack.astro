@@ -3,8 +3,8 @@
 // a "Get directions" link. All in normal flow inside the border's painted centre (left 11%, right
 // 11%, top 23%, bottom 13% of the card), so nothing can overlap: a flex column whose spare height
 // goes into the space between the blocks (tight screen: tight spacing; roomy: more air).
-// Every event row is the same grid: Hindi name over English name on the left, the time on the
-// right, on one line, centred on the row. Fills its parent (the card box, an inline-size container).
+// Every event row is the same grid: the English name on the left, the time on the right, on one
+// line, centred on the row. (No Hindi here, to keep the card roomy; the PDF has both.) Fills its parent (the card box, an inline-size container).
 // Short screens: if the content doesn't fit, the script below steps down data-fit levels until it
 // does: 1 minimum spacing, 2 tighter line heights, 3 names at 14px (the site's floor; 15px
 // otherwise; times stay at 17px). Nothing is ever clipped or scaled below that.
@@ -13,7 +13,7 @@
 //         (data-src-later, see src/scripts/outro.ts).
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cormorant-garamond/600.css';
-import '@fontsource/yatra-one/400.css';
+import '@fontsource/yatra-one/400.css';   // the times (--font-time)
 import '../styles/tokens.css';   // --font-time
 import CardBands from './CardBands.astro';
 import { days } from '../data/events';
@@ -37,10 +37,7 @@ const src = '/assets/outro/poster-back.webp';
           <ul class="cb-rows">
             {day.events.map(e => (
               <li class="cb-row">
-                <span class="cb-names">
-                  <span class="cb-hindi" lang="hi">{e.hindi}</span>
-                  <span class="cb-name">{e.name}</span>
-                </span>
+                <span class="cb-names"><span class="cb-name">{e.name}</span></span>
                 <span class="cb-time">{e.time}</span>
               </li>
             ))}
@@ -66,20 +63,19 @@ const src = '/assets/outro/poster-back.webp';
     position: absolute; left: 11%; right: 11%; top: 23%; bottom: 13%;
     display: flex; flex-direction: column; justify-content: space-evenly; gap: var(--gap-min); }
 
-  .cb-head { margin: 0 0 max(4px, 1.2cqi); font-family: 'Cinzel', serif; font-weight: 600; font-size: max(14px, 3.1cqi);
+  .cb-head { margin: 0 0 max(6px, 2.4cqi); font-family: 'Cinzel', serif; font-weight: 600; font-size: max(14px, 3.1cqi);
     line-height: 1.15; letter-spacing: .1em; text-transform: uppercase; color: #9a6a12; text-align: center; }
   .cb-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid rgba(154, 106, 18, .55); flex: none; }
 
   .cb-rows { list-style: none; margin: 0; padding: 0;
     display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: 1fr;
-    column-gap: max(10px, 3cqi); row-gap: max(5px, 1.4cqi); }
+    column-gap: max(10px, 3cqi); row-gap: max(7px, 3cqi); }
   .cb-row { display: contents; }
   .cb-names { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
-  .cb-hindi { font-family: 'Yatra One', serif; font-size: max(15px, 3.4cqi); line-height: 1.1; color: #8a3a2a; }
-  .cb-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.3cqi);
-    line-height: 1.05; color: #6E2545; }
+  .cb-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(16px, 4cqi);
+    line-height: 1.1; color: #6E2545; }
   .cb-time { align-self: center; text-align: right; white-space: nowrap;
-    font-family: var(--font-time); font-weight: 400; font-size: max(17px, 3.7cqi); line-height: 1.1; color: #6E2545; }
+    font-family: var(--font-time); font-weight: 400; font-size: max(17px, 4cqi); line-height: 1.1; color: #6E2545; }
 
   .cb-venue { display: flex; flex-direction: column; align-items: center; gap: max(2px, .6cqi); text-align: center;
     margin-top: max(6px, 1.6cqi); }
@@ -96,8 +92,7 @@ const src = '/assets/outro/poster-back.webp';
   .cb[data-fit] .cb-venue { margin-top: 4px; }
   .cb[data-fit='2'] :is(.cb-name, .cb-venue-line, .cb-directions, .cb-head, .cb-time),
   .cb[data-fit='3'] :is(.cb-name, .cb-venue-line, .cb-directions, .cb-head, .cb-time) { line-height: 1; }
-  .cb[data-fit='2'] .cb-hindi, .cb[data-fit='3'] .cb-hindi { line-height: 1.05; }   /* room for the matras */
-  .cb[data-fit='3'] :is(.cb-hindi, .cb-name, .cb-venue-line, .cb-directions) { font-size: max(14px, 3.1cqi); }
+  .cb[data-fit='3'] :is(.cb-name, .cb-venue-line, .cb-directions) { font-size: max(14px, 3.1cqi); }
   .cb[data-fit='3'] .cb-rows { row-gap: 1px; }
   .cb[data-fit='3'] .cb-directions { padding-block: 0; }
 

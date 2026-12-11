@@ -1,40 +1,42 @@
 ---
-// The first scroll's content: the invitation. Copy from src/data/invitation.ts; the welcome line
-// and names from src/data/outro.ts. Goes in EventScroll's slot, so --fs (one pixel of type on a
-// 340px-wide scroll) is inherited from it. Each text block is an .es-line, written on one after
-// another as the scroll opens.
+// The first scroll's content: the invitation. Copy from src/data/invitation.ts; the names from
+// src/data/outro.ts. Goes in EventScroll's slot, so it sits in the scroll's text area (.es-content,
+// a flex column that centres it between the top and bottom ornaments). Each block is an .es-line,
+// written on one after another as the scroll opens.
 //
-// Three groups in one flex column, with a clear gap between groups and a small one inside:
-//   1 Ganesh ji and the sloka   2 heading and subtitle   3 welcome, names, date, venue
-// The names are the anchor and get extra room above and below. Every text is at least 14px
-// (subtitle 16px, sloka 18px). If the column doesn't fit the scroll, the script below steps
-// down data-fit levels: 1 smaller gaps, 2 a shorter Ganesh ji, 3 shorter still. Text never shrinks.
-// The Ganesh image carries data-src: it is in the asset manifest and gets its in-memory file once
+// Three groups, with a clear gap between them:
+//   A  Ganesh ji over "Shri Ganeshaya Namah" (small)
+//   B  "Wedding Invitation" and the subtitle
+//   C  the hosts (two lines), the names (the largest thing on the scroll), the date, the venue
+// Order of size: names; heading and date; hosts; subtitle and venue; the icon pair small.
+// Sizes are the spec's, capped by the scroll's width (cqi: the scroll is an inline-size
+// container) so a single line never outgrows the text area; nothing goes under 14px.
+// If the column doesn't fit, the script below steps down data-fit levels: 1 and 2 smaller gaps,
+// 3 smaller icons as well. Text never shrinks for height.
+// Both images carry data-src: they are in the asset manifest and get their in-memory file once
 // everything has loaded (src/scripts/opening.ts).
-import '@fontsource/cinzel/600.css';   // the date
 import '@fontsource/cormorant-garamond/400-italic.css';
+import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/cormorant-garamond/700.css';
 import '@fontsource/yatra-one/400.css';
 import { invitation } from '../data/invitation';
 import { outro } from '../data/outro';
 
-const { ganesh, sloka, venueLines } = invitation;
+const { ganesh, namah, welcomeLines, venueLines } = invitation;
 const [bride, weds, groom] = outro.titleLines;
 ---
 
 <div class="inv">
-  <div class="inv-group">
+  <div class="inv-group inv-a">
     <img class="es-line inv-ganesh" data-src={ganesh.src} width={ganesh.width} height={ganesh.height} alt={ganesh.alt} draggable="false" />
-    <p class="es-line inv-sloka" lang="sa">
-      <span class="inv-sloka-text">{sloka.map(l => <span>{l}</span>)}</span>
-    </p>
+    <img class="es-line inv-namah" data-src={namah.src} width={namah.width} height={namah.height} alt={namah.alt} draggable="false" />
   </div>
-  <div class="inv-group">
+  <div class="inv-group inv-b">
     <p class="es-line inv-heading">{invitation.heading}</p>
     <p class="es-line inv-subtitle">{invitation.subtitle}</p>
   </div>
-  <div class="inv-group">
-    <p class="es-line inv-welcome">{outro.welcome}</p>
+  <div class="inv-group inv-c">
+    <p class="es-line inv-hosts"><span class="inv-hosts-1">{welcomeLines[0]}</span><span class="inv-hosts-2">{welcomeLines[1]}</span></p>
     <p class="es-line inv-names" aria-label={outro.names}><span aria-hidden="true">{bride} <span class="inv-weds">{weds}</span> {groom}</span></p>
     <p class="es-line inv-date">{invitation.date}</p>
     <p class="es-line inv-venue"><span>{venueLines[0]}</span><span>{venueLines[1]}</span></p>
@@ -42,45 +44,52 @@ const [bride, weds, groom] = outro.titleLines;
 </div>
 
 <style>
-  .inv { --gap-group: clamp(14px, 3.2vh, 26px); --gap-in: clamp(6px, 1.1vh, 10px); --names-space: clamp(4px, 1vh, 9px);
-    --ganesh-h: clamp(56px, calc(60 * var(--fs)), 64px);
+  .inv {
+    --gap-group: clamp(22px, 3.4vh, 32px);
+    --names-above: 20px; --names-below: 14px; --venue-above: 8px;
+    --ganesh-h: clamp(48px, 6.2vh, 56px);
+    --namah-w: 55%;
     display: flex; flex-direction: column; align-items: center; gap: var(--gap-group); width: 100%; }
-  .inv-group { display: flex; flex-direction: column; align-items: center; gap: var(--gap-in); width: 100%; }
-  p { margin: 0; text-align: center; max-width: 100%; text-wrap: balance; }
+  .inv-group { display: flex; flex-direction: column; align-items: center; width: 100%; }
+  p { margin: 0; text-align: center; max-width: 100%; white-space: nowrap; }
+  img { display: block; user-select: none; -webkit-user-drag: none; }
 
-  .inv-ganesh { display: block; height: var(--ganesh-h); width: auto; user-select: none; -webkit-user-drag: none; }
+  /* A: the blessing */
+  .inv-a { gap: 6px; }
+  .inv-ganesh { height: var(--ganesh-h); width: auto; }
+  .inv-namah { width: var(--namah-w); height: auto; }
 
-  /* The sloka, with a pair of thin crimson bars each side, as tall as the block (CSS only). */
-  .inv-sloka { display: flex; align-items: stretch; justify-content: center; gap: clamp(8px, calc(10 * var(--fs)), 12px);
-    font-family: 'Yatra One', serif; color: #b52540; font-size: clamp(18px, calc(18.5 * var(--fs)), 20px); line-height: 1.55; }
-  .inv-sloka::before, .inv-sloka::after { content: ''; flex: none; width: 5px; margin-block: .25em;
-    border-left: 2px solid #b52540; border-right: 2px solid #b52540; }
-  .inv-sloka-text { display: flex; flex-direction: column; white-space: nowrap; }
+  /* B: the invite */
+  .inv-b { gap: 6px; }
+  .inv-heading { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; color: #9a6a12;
+    text-transform: uppercase; letter-spacing: .07em; line-height: 1.1; font-size: max(17px, min(21px, 5.3cqi)); }
+  .inv-subtitle { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; color: #7a4560;
+    font-size: 15px; line-height: 1.2; }
 
-  .inv-heading { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; color: #9a6a12; letter-spacing: .05em;
-    text-transform: uppercase; font-size: clamp(17px, calc(17.5 * var(--fs)), 20px); line-height: 1.1; white-space: nowrap; }
-  .inv-subtitle { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; color: #6E2545;
-    font-size: clamp(16px, calc(17 * var(--fs)), 19px); line-height: 1.2; }
+  /* C: hosts and details */
+  .inv-hosts { display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-family: 'Yatra One', serif; color: #7a3a4a; line-height: 1.15; }
+  .inv-hosts-1 { font-size: max(16px, min(17px, 5.1cqi)); }   /* 16px on the narrowest scroll: stays under the heading */
+  .inv-hosts-2 { font-size: 15px; }
+  .inv-names { font-family: 'Yatra One', serif; color: #6E2545; line-height: 1.1;
+    font-size: max(20px, min(32px, 6.8cqi)); margin-top: var(--names-above); margin-bottom: var(--names-below); }
+  .inv-weds { font-size: max(14px, .6em); }
+  .inv-date { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; color: #9a6a12;
+    text-transform: uppercase; letter-spacing: .06em; line-height: 1.15; font-size: max(17px, min(19px, 5.9cqi));
+    font-variant-numeric: lining-nums; }   /* full-height figures, level with the capitals */
+  .inv-venue { display: flex; flex-direction: column; margin-top: var(--venue-above);
+    font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; color: #7a4560;
+    font-size: 15px; line-height: 1.25; }
 
-  .inv-welcome { font-family: 'Yatra One', serif; color: #8a3a2a; font-size: clamp(14px, calc(15 * var(--fs)), 17px); line-height: 1.25; }
-  .inv-names { font-family: 'Yatra One', serif; color: #6E2545; font-size: clamp(20px, calc(22 * var(--fs)), 26px);
-    line-height: 1.1; white-space: nowrap; margin-block: var(--names-space); }
-  .inv-weds { font-size: max(14px, .62em); color: #8a3a2a; }
-  .inv-date { font-family: 'Cinzel', serif; font-weight: 600; color: #9a6a12; letter-spacing: .06em;
-    font-size: clamp(14px, calc(15 * var(--fs)), 17px); line-height: 1.2; }
-  .inv-venue { display: flex; flex-direction: column; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic;
-    font-weight: 400; color: #6E2545; font-size: clamp(15px, calc(16 * var(--fs)), 18px); line-height: 1.2; white-space: nowrap; }
-  .inv-group:has(.inv-venue) { gap: calc(var(--gap-in) * .7); }
-
-  /* Fit levels (set by the script below, only when needed): gaps first, then Ganesh ji. */
-  .inv[data-fit] { --gap-group: 10px; --gap-in: 4px; --names-space: 3px; }
-  .inv[data-fit='2'] { --ganesh-h: 46px; }
-  .inv[data-fit='3'] { --ganesh-h: 36px; --gap-group: 8px; --gap-in: 3px; --names-space: 2px; }
+  /* Fit levels (set by the script below, only when needed): gaps first, then the icons. */
+  .inv[data-fit] { --gap-group: 16px; --names-above: 14px; --names-below: 10px; --venue-above: 6px; }
+  .inv[data-fit='2'], .inv[data-fit='3'] { --gap-group: 12px; --names-above: 10px; --names-below: 8px; --venue-above: 4px; }
+  .inv[data-fit='3'] { --ganesh-h: 40px; --namah-w: 44%; }
 </style>
 
 <script>
   // Step through the fit levels until the column fits the scroll's text area (see the top comment).
-  // The scroll is laid out while hidden, so this can run before it opens.
+  // The scroll is laid out while hidden, so this runs before it opens.
   for (const inv of document.querySelectorAll<HTMLElement>('.inv')) {
     const box = inv.parentElement!;
     const fits = () => inv.getBoundingClientRect().height <= box.getBoundingClientRect().height + 0.5;
