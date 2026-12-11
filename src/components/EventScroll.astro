@@ -5,7 +5,7 @@
 // stays smooth on phones.
 import '@fontsource/yatra-one/400.css';            // date, event names, Hindi (Devanagari subset included)
 import '@fontsource/cormorant-garamond/600.css';   // times
-import '@fontsource/cormorant-garamond/400-italic.css';   // intro / venue line
+import '@fontsource/cormorant-garamond/400-italic.css';   // intro line
 import '@fontsource/cinzel/600.css';               // day name
 import type { WeddingDay } from '../data/events';
 
@@ -35,7 +35,6 @@ const tight = (t: string) => t.length > 12;
             </li>
           ))}
         </ul>
-        {day.venue && <p class="es-venue">{day.venue}</p>}
       </div>
     </div></div>
     <img class="es-top" src="/assets/scroll-pieces/scroll-top.webp" width="925" height="128" alt="" draggable="false" />
@@ -104,10 +103,9 @@ const tight = (t: string) => t.length > 12;
     line-height: 1.15; margin-top: calc(1 * var(--fs)); }
   .es-orn { font-size: calc(11 * var(--fs)); color: #b07a1e; letter-spacing: .35em; padding-left: .35em;
     line-height: 1; margin: calc(5 * var(--fs)) 0; }
-  .es-intro, .es-venue { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 400;
+  .es-intro { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 400;
     font-size: max(15px, calc(15 * var(--fs))); color: #6E2545; line-height: 1.2; }
   .es-intro { margin-bottom: calc(10 * var(--fs)); }
-  .es-venue { margin-top: calc(10 * var(--fs)); }
 
   .es-events { list-style: none; display: flex; flex-direction: column; align-items: center;
     gap: calc(9 * var(--fs)); }
