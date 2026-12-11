@@ -40,7 +40,8 @@ async function fetchOne(entry: AssetEntry, onBytes: (n: number) => void): Promis
     const alive = () => { clearTimeout(stall); stall = window.setTimeout(() => abort.abort(), STALL_MS); };
     try {
       alive();
-      const res = await fetch(entry.url, { cache: 'force-cache', signal: abort.signal });
+      // Low priority: background work, so the loading screen's own logo, objects and fonts win.
+      const res = await fetch(entry.url, { cache: 'force-cache', signal: abort.signal, priority: 'low' } as RequestInit);
       if (!res.ok) throw new Error(String(res.status));
       let blob: Blob;
       if (res.body) {
@@ -85,7 +86,8 @@ export function preloadAll(onProgress: (k: number) => void): Promise<void> {
       ? Promise.all(FONTS.map(([f, t]) => document.fonts.load(f, t))).catch(() => {})
       : Promise.resolve();
     // Images already in the page (first screen, scroll pieces) must be decoded too.
-    const pageImages = [...document.images].filter(img => img.getAttribute('src'))
+    // (Not the loading screen's own objects: they are decorative and never hold the gate.)
+    const pageImages = [...document.images].filter(img => img.getAttribute('src') && !img.closest('.splash-stage'))
       .map(img => img.decode().catch(() => {}));
     await Promise.all([...Array.from({ length: CONCURRENCY }, worker), fonts, ...pageImages]);
     onProgress(1);

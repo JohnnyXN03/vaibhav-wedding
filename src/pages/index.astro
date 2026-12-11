@@ -9,6 +9,10 @@ import { stopTracks } from '../data/music';
 import '../styles/buttons.css';
 import '../styles/scroll-layer.css';
 import fs from 'node:fs';
+// The loading screen's two fonts, preloaded so its text doesn't re-wrap (and shift the stage)
+// when they arrive late on a slow connection. Same files the @font-face rules use.
+import fontSplashText from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-italic.woff2?url';
+import fontSplashLabel from '@fontsource/cinzel/files/cinzel-latin-600-normal.woff2?url';
 import path from 'node:path';
 
 // The flight, in order. Each clip is a stack of: its last frame (safety net), the video, its first
@@ -42,6 +46,18 @@ const manifest = [...new Set([
   ...outroImages,
   ...new Set(stopTracks),
 ])].map(url => ({ url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
+// Loading screen objects, shown one at a time in this order (opening.ts shuffles them). They are
+// the splash's own images, not in the asset manifest: the peacock is preloaded at high priority so
+// it appears with the logo; the rest follow at normal priority, ahead of the big (low-priority) download. `scale` evens out their visual weight
+// (all are fitted into the same box; the peacock fills it most, the sitar least).
+const splashObjects = [
+  { name: 'peacock',  w: 420, h: 411, scale: 0.86 },
+  { name: 'kachori',  w: 420, h: 299, scale: 0.92 },
+  { name: 'chhatri',  w: 310, h: 420, scale: 0.94 },
+  { name: 'vase',     w: 245, h: 420, scale: 1 },
+  { name: 'elephant', w: 420, h: 279, scale: 0.96 },
+  { name: 'sitar',    w: 154, h: 420, scale: 1 },
+];
 ---
 
 <!doctype html>
@@ -68,6 +84,10 @@ const manifest = [...new Set([
 <meta name="twitter:description" content={site.description}>
 <meta name="twitter:image" content={abs(site.ogImage)}>
 <meta name="twitter:image:alt" content={site.ogImageAlt}>
+<link rel="preload" as="image" href="/assets/logo.png" fetchpriority="high">
+<link rel="preload" as="image" href="/assets/loading/load-peacock.webp" fetchpriority="high">
+<link rel="preload" as="font" type="font/woff2" href={fontSplashText} crossorigin>
+<link rel="preload" as="font" type="font/woff2" href={fontSplashLabel} crossorigin>
 <link rel="preload" as="image" href="/assets/ui/btn-burgundy.webp">
 <link rel="preload" as="image" href="/assets/ui/btn-cream.webp">
 <meta name="claude:search" content="A mobile-first animated wedding invitation prototype. A painted Jaipur window with closed shutters and a monogram opens on tap, swinging the shutters wide to reveal the Hawa Mahal in golden light, with music. Resembles a digital shaadi card or e-invite.">
@@ -136,6 +156,26 @@ const manifest = [...new Set([
     transition:opacity var(--fade,.6s) ease, visibility 0s var(--fade,.6s); }
   .splash-logo { width:min(52cqw, 230px); height:auto; display:block; user-select:none; -webkit-user-drag:none;
     filter:drop-shadow(0 2px 6px rgba(70,0,25,.45)); }
+  /* The object stage: a fixed box (nothing around it moves when objects swap). One object shows at
+     a time, fitted and bottom-aligned, scaled by its --s; the stage floats gently as a whole. Only
+     transform and opacity animate. */
+  .splash-stage { position:relative; flex:none; width:200px; height:clamp(120px, 24vh, 190px); }
+  .splash-glow { position:absolute; left:50%; top:50%; width:150%; height:150%; translate:-50% -50%;
+    border-radius:50%; opacity:.12; pointer-events:none;
+    background:radial-gradient(closest-side, #fdf3e0 0%, #ecc478 45%, rgba(236,196,120,0) 100%); }
+  .splash-float { position:absolute; inset:0; animation:splash-float 2.4s ease-in-out infinite alternate; }
+  @keyframes splash-float { from { transform:translateY(2px); } to { transform:translateY(-2px); } }
+  .splash-obj { position:absolute; inset:0; opacity:0; transform-origin:50% 100%;
+    transform:scale(calc(var(--s) * .9)); will-change:transform, opacity;
+    transition:opacity .35s ease-in, transform .35s ease-in; }
+  .splash-obj.is-on { opacity:1; transform:scale(var(--s));
+    transition:opacity .45s ease-out, transform .6s cubic-bezier(.3, 1.35, .55, 1); }
+  .splash-obj img { width:100%; height:100%; display:block; object-fit:contain; object-position:50% 100%;
+    user-select:none; -webkit-user-drag:none; filter:drop-shadow(0 6px 6px rgba(60,0,20,.35)); }
+  @media (prefers-reduced-motion: reduce) {
+    .splash-float { animation:none; }
+    .splash-obj { transition:none; }
+  }
   .splash-bar { position:relative; width:min(56cqw, 220px); height:3px; border-radius:2px; overflow:hidden;
     background:rgba(253,243,224,.22); }
   .splash-bar > i { position:absolute; inset:0; background:#ecc478; transform-origin:0 50%;
@@ -202,7 +242,48 @@ const manifest = [...new Set([
 
   <!-- Loading screen (see .splash above). -->
   <div class="splash" id="splash" role="progressbar" aria-label="Loading the invitation" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
-    <img class="splash-logo" src="/assets/logo.png" alt="Vrinda and Vaibhav" draggable="false">
+    <img class="splash-logo" src="/assets/logo.png" width="620" height="409" alt="Vrinda and Vaibhav" draggable="false" fetchpriority="high">
+    <div class="splash-stage" id="splashStage" aria-hidden="true">
+      <div class="splash-glow"></div>
+      <div class="splash-float">
+        {splashObjects.map((o, i) => (
+          <div class:list={['splash-obj', { 'is-on': i === 0 }]} style={`--s:${o.scale}`}>
+            <img src={`/assets/loading/load-${o.name}.webp`} width={o.w} height={o.h} alt="" draggable="false"
+              fetchpriority={i === 0 ? 'high' : 'auto'} decoding="async" />
+          </div>
+        ))}
+      </div>
+    </div>
+    <script is:inline>
+      // The loading screen's objects: one at a time, every 1.4s, in markup order, looping. The
+      // outgoing one fades and shrinks while the incoming one grows in over it (CSS transitions on
+      // .is-on), so the box is never empty. An object not loaded yet, or failed, is skipped.
+      // Reduced motion: the peacock only. Inline, so it runs during page parse, not after the
+      // main bundle (which a slow connection can hold back for seconds); stops once the splash
+      // has gone (.is-done, set by opening.ts).
+      (() => {
+        const splash = document.getElementById('splash');
+        const objs = [...splash.querySelectorAll('.splash-obj')];
+        const ready = o => { const img = o.querySelector('img'); return img.complete && img.naturalWidth > 0; };
+        let at = 0;
+        const next = () => {
+          for (let step = 1; step < objs.length; step++) {
+            const k = (at + step) % objs.length;
+            if (!ready(objs[k])) continue;
+            objs[at].classList.remove('is-on'); objs[k].classList.add('is-on'); at = k;
+            return;
+          }
+        };
+        objs.forEach((o, i) => o.querySelector('img').addEventListener('error', () => { if (i === at) next(); }));
+        const first = objs[0].querySelector('img');
+        if (first.complete && !first.naturalWidth) next();   // failed before this ran
+        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        const timer = setInterval(() => {
+          if (splash.classList.contains('is-done')) { clearInterval(timer); return; }
+          next();
+        }, 1400);
+      })();
+    </script>
     <p class="splash-text">Please wait.<br>The wedding card experience is loading.</p>
     <div class="splash-bar" aria-hidden="true"><i></i></div>
     <p class="splash-label" aria-hidden="true">0%</p>

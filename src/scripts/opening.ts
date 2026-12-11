@@ -500,13 +500,14 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   // Loading screen first (plain burgundy, the logo, a gold bar and "Loading 37%"): every file
   // downloads behind it (assets.ts). When the last is in, it fades into the closed door, and
   // Ganesh ji, the logo and "Tap to open" appear; the tap then opens at once.
-  // It stays up for at least SPLASH_MIN_MS from page start, so on a fast connection it doesn't just
-  // flash: the bar then fills smoothly over that time, never ahead of the real download. On a slow
-  // connection it simply follows the download.
+  // It stays up SPLASH_HOLD_MS longer than the loading takes (so the objects get their moment even
+  // on a fast connection). The bar fills at an even pace towards that end, never ahead of the real
+  // download: fast connection, it fills evenly over about the hold; slow one, it follows the
+  // download and the hold fills the last few percent.
   const splash = $('splash'), splashFill = splash.querySelector<HTMLElement>('.splash-bar > i')!;
   const splashLabel = splash.querySelector<HTMLElement>('.splash-label')!;
   const SPLASH_FADE_MS = 600;
-  const SPLASH_MIN_MS = 3000;
+  const SPLASH_HOLD_MS = 5000;
   let shownPct = -1, realK = 0;
   function drawProgress(k: number) {
     splashFill.style.setProperty('--k', String(k));
@@ -516,16 +517,35 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     splashLabel.textContent = `${pct}%`;
     splash.setAttribute('aria-valuenow', String(pct));
   }
-  // The bar shows the smaller of the real progress and the time elapsed of the minimum.
+  // Time t since page start; the projected end is (projected load time + hold), where the projected
+  // load time is t / realK, and exact once loading is done (loadedAt).
+  let loadedAt = 0, barK = 0;
   const splashFilled = new Promise<void>(resolve => {
     const tick = () => {
-      const k = Math.min(realK, performance.now() / SPLASH_MIN_MS);
-      drawProgress(k);
-      if (k >= 1) resolve(); else requestAnimationFrame(tick);
+      const t = performance.now();
+      const k = loadedAt ? Math.min(1, t / (loadedAt + SPLASH_HOLD_MS))
+        : realK > 0 ? Math.min(realK, t / (t / realK + SPLASH_HOLD_MS)) : 0;
+      barK = Math.max(barK, k);   // never steps back (a retried file takes its bytes back)
+      drawProgress(barK);
+      const k2 = barK;
+      if (k2 >= 1) resolve(); else requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
   });
-  const everything = preloadAll(k => { realK = k; }).then(() => {
+  // The objects over the progress bar are shuffled by an inline script in index.astro (it must
+  // start during page parse, not wait for this bundle).
+  const objs = [...splash.querySelectorAll<HTMLElement>('.splash-obj')];
+  // The big download waits until the logo and the peacock are in (2.5s at most), then the other
+  // five objects (3s at most), so on a slow connection they aren't starved by four video requests:
+  // the logo and peacock show straight away and the shuffle has its objects.
+  const settled = (imgs: (HTMLImageElement | null | undefined)[], capMs: number) => Promise.race([
+    Promise.all(imgs.map(img => img?.decode().catch(() => {}))),
+    new Promise(r => setTimeout(r, capMs)),
+  ]);
+  const objImgs = objs.map(o => o.querySelector('img'));
+  const splashFirst = settled([splash.querySelector<HTMLImageElement>('.splash-logo'), objImgs[0]], 2500)
+    .then(() => settled(objImgs.slice(1), 3000));
+  const everything = splashFirst.then(() => preloadAll(k => { realK = k; })).then(() => {
     // The opening's two clips and the music get their (in-memory) files now, ready for the tap.
     load(leg1); load(leg2);
     if (!music.getAttribute('src')) { music.src = assetUrl(music.dataset.src!); music.preload = 'auto'; }
@@ -539,6 +559,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   Promise.all([everything, ...[leg1.start, ganesh, logo].map(img => img.decode().catch(() => {}))])
     .then(async () => {
       if (jump >= 1 && jump <= STOPS.length + 1) {
+        loadedAt = -SPLASH_HOLD_MS;   // ends the bar's frame loop at once
         hideSplash(0);
         // Test shortcut: straight to a stop's held frame and scroll (or, past the last stop, to the
         // outro over the last stop's frame). Music starts on the first touch.
@@ -557,6 +578,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
         await arrive(i);
         return;
       }
+      loadedAt = performance.now();
       await splashFilled;
       await new Promise(r => setTimeout(r, 250));   // the bar's last step (.25s) reaches the end
       cta.disabled = false;
