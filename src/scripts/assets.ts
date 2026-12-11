@@ -41,7 +41,8 @@ async function fetchOne(entry: AssetEntry, onBytes: (n: number) => void): Promis
     try {
       alive();
       // Low priority: background work, so the loading screen's own logo, objects and fonts win.
-      const res = await fetch(entry.url, { cache: 'force-cache', signal: abort.signal, priority: 'low' } as RequestInit);
+      // Public media URLs are stable across edits. Revalidate before storing a playback blob.
+      const res = await fetch(entry.url, { cache: 'no-cache', signal: abort.signal, priority: 'low' } as RequestInit);
       if (!res.ok) throw new Error(String(res.status));
       let blob: Blob;
       if (res.body) {
