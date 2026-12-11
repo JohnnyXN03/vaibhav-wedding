@@ -1,9 +1,10 @@
 ---
 // Internal print route for the downloadable card (not linked anywhere, noindex).
 // `npm run build:pdf` opens this page and saves it as public/assets/Vrinda-Vaibhav-Wedding-Card.pdf.
-// Four pages, final state, no animation, from the same components and data as the invite:
+// One page for the poster plus one per day (now three: the poster, Wednesday 27, Thursday 28),
+// final state, no animation, from the same components and data as the invite:
 //   1. the poster front with its live text
-//   2-4. one page per day, in the order of the scrolls
+//   2+. one page per day of src/data/events.ts, in order, each with the venue and the QR code
 import CardFront from '../components/CardFront.astro';
 import CardDayPage from '../components/CardDayPage.astro';
 import { days } from '../data/events';
@@ -31,7 +32,7 @@ import { outro } from '../data/outro';
   <section class="pp"><CardFront animated={false} lazy={false} /></section>
   {days.map(day => <section class="pp"><CardDayPage day={day} /></section>)}
   <script>
-    // One type scale for all three day pages (--rs on the event rows): start at full size and
+    // One type scale for all the day pages (--rs on the event rows): start at full size and
     // shrink in small steps only while some day's content doesn't fit its safe area. Then tell the
     // PDF builder that every image and font is in and the layout is final.
     const overflows = (box: Element) => {

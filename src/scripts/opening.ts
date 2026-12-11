@@ -23,7 +23,6 @@
 import { createScroll, type ScrollController } from './event-scroll';
 import { createOutro } from './outro';
 import { preloadAll, assetUrl } from './assets';
-import { days } from '../data/events';
 import { stopTracks } from '../data/music';
 
 const STOPS = [
@@ -33,9 +32,18 @@ const STOPS = [
 ];
 // The way back from stop i: the leg that led to it, each clip played in reverse, last clip first.
 const backClips = (i: number) => [...STOPS[i].clips].reverse().map(id => `${id}-rev`);
-const SEAM_MS = 300;          // cross-fade at every clip seam
-const STILL_MS = 900;         // reduced motion / refused playback: cross-fade between stills
-const DOOR_FADE_MS = 1000;   // Ganesh ji, the logo and the button fade out as the door opens
+// Playback speed of the clips: the door opening (leg 1) and every flight clip, forward and back.
+// Everything timed against a clip (its seams, the door UI fading as the door opens, the cluster
+// appearing into leg 2) is divided by these, so it keeps in step; the scrolls, buttons and music
+// cues follow each clip's 'ended' and need no change.
+const DOOR_SPEED = 1.5;
+const FLIGHT_SPEED = 1.5;
+const SEAM_MS = 300 / FLIGHT_SPEED;      // cross-fade at every clip seam
+const STILL_MS = 900;                    // reduced motion / refused playback: cross-fade between stills
+const DOOR_FADE_MS = 1000 / DOOR_SPEED;  // Ganesh ji, the logo and the button fade out as the door opens
+const DOCK_IN_MS = 500 / FLIGHT_SPEED;   // the control cluster appears this far into leg 2
+// A scroll whose Next button has been showing this long without a touch moves on by itself.
+const AUTO_ADVANCE_MS = 30000;
 const INTRO = { fadeMs: 800, gapMs: 400 };   // and fade in one after another on the closed door
 const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held frame
 
@@ -154,14 +162,15 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   });
   let resumeOnShow = false;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { resumeOnShow = !music.paused && !musicEnded; music.pause(); return; }
+    if (document.hidden) { resumeOnShow = !music.paused && !musicEnded; music.pause(); pauseAuto(); return; }
+    resumeAuto();
     // iOS suspends ("interrupts") the audio context in the background; wake it again.
     if (audio && audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {});
     if (resumeOnShow && !musicEnded) { resumeOnShow = false; music.play().catch(() => {}); }
     // A phone may pause a playing clip in the background without resuming it, and a flight waits
     // for its clip's 'ended': restart any clip that was mid-flight.
     for (const c of clips.values())
-      if (c.live && c.video.paused && !c.video.ended) c.video.play().catch(() => {});
+      if (c.live && c.video.paused && !c.video.ended) playAt(c).catch(() => {});
   });
 
   /* ---------- control cluster ---------- */
@@ -177,15 +186,20 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   interface Clip {
     id: string; layer: HTMLElement; video: HTMLVideoElement;
     start: HTMLImageElement; end: HTMLImageElement;
-    live: boolean; onEnded?: () => void;
+    live: boolean; onEnded?: () => void; rate: number;
   }
   const clips = new Map<string, Clip>();
   for (const id of [...STOPS.flatMap(s => s.clips), ...STOPS.slice(1).flatMap((_, i) => backClips(i + 1))]) {
     const layer = $(`${id}Layer`), video = $<HTMLVideoElement>(id);
-    const c: Clip = { id, layer, video, live: false,
+    const rate = id === 'leg1' ? DOOR_SPEED : FLIGHT_SPEED;
+    const c: Clip = { id, layer, video, live: false, rate,
       start: layer.querySelector<HTMLImageElement>('.clip-start')!,
       end: layer.querySelector<HTMLImageElement>('.clip-end')! };
     video.muted = true; video.playsInline = true;   // iOS only plays inline, without a gesture, if muted
+    // Speed: the default (which a reload of the source falls back to) and the current one, set again
+    // once metadata is in (Safari can reset it there) and after every play() (see playAt).
+    video.defaultPlaybackRate = rate; video.playbackRate = rate;
+    video.addEventListener('loadedmetadata', () => { video.playbackRate = rate; });
     // Hide the poster only once the video is really on screen. `playing` can fire a beat before
     // Safari paints the first frame, so where the browser can report painted frames, wait for one.
     video.addEventListener('playing', () => {
@@ -198,6 +212,12 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     clips.set(id, c);
   }
   const clip = (id: string) => clips.get(id)!;
+  // play() at the clip's speed: the rate is set right after the call and again once it resolves.
+  function playAt(c: Clip): Promise<void> {
+    const p = c.video.play();
+    c.video.playbackRate = c.rate;
+    return p.then(() => { c.video.playbackRate = c.rate; });
+  }
 
   // Media carry data-src and get a src only when needed: by then every file has been downloaded
   // (assets.ts), so assetUrl() hands back its in-memory blob: URL and nothing touches the network.
@@ -242,7 +262,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   function prime(c: Clip) {
     load(c);
     if (c.live) return;
-    c.video.play().then(() => { if (!c.live) { c.video.pause(); c.video.currentTime = 0; } }).catch(() => {});
+    playAt(c).then(() => { if (!c.live) { c.video.pause(); c.video.currentTime = 0; } }).catch(() => {});
   }
 
   let z = 1;
@@ -274,7 +294,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     if (reduce) { await fade; return still(c); }
     c.live = true;
     const ended = new Promise<void>(resolve => { c.onEnded = resolve; });
-    try { await c.video.play(); } catch { if (me !== run) return; c.live = false; await fade; return still(c); }
+    try { await playAt(c); } catch { if (me !== run) return; c.live = false; await fade; return still(c); }
     return ended;
   }
   // Reduced motion, or a browser that refuses to play: cross-fade the poster to the last frame.
@@ -340,7 +360,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   }
 
   /* ---------- stops and scrolls ---------- */
-  const scrolls: ScrollController[] = days.map((_, i) => createScroll($(`eventScroll${i + 1}`)));
+  // One scroll per stop: the invitation (stop 1), then one per day (src/data/events.ts).
+  const scrolls: ScrollController[] = STOPS.map((_, i) => createScroll($(`eventScroll${i + 1}`)));
   const nav = $('scrollNav'), back = $<HTMLButtonElement>('scrollBack'), next = $<HTMLButtonElement>('scrollNext');
   const hold = $<HTMLImageElement>('hold');
   const last = STOPS.length - 1;
@@ -372,16 +393,37 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     if (me !== run) return;
     busy = false;
     setNav(true);
+    armAuto();   // Next is showing: it presses itself after AUTO_ADVANCE_MS without a touch
   }
 
+  /* ---------- auto advance ---------- */
+  // While a scroll's Next button shows, a timer presses it after AUTO_ADVANCE_MS. Any touch,
+  // click, wheel or scroll anywhere on the screen restarts it; a hidden tab pauses it (the rest of
+  // the time carries over); pressing Next or Back, leaving, or Replay clears it. It fires at most
+  // once per scroll: firing disarms it before calling goNext.
+  let autoArmed = false, autoTimer = 0, autoDue = 0, autoLeft = 0;
+  function startAuto() { clearTimeout(autoTimer); autoDue = performance.now() + autoLeft; autoTimer = window.setTimeout(fireAuto, autoLeft); }
+  function armAuto() { autoArmed = true; restartAuto(); }
+  function restartAuto() { if (!autoArmed) return; autoLeft = AUTO_ADVANCE_MS; if (!document.hidden) startAuto(); else clearTimeout(autoTimer); }
+  function pauseAuto() { if (!autoArmed) return; clearTimeout(autoTimer); autoLeft = Math.max(0, autoDue - performance.now()); }
+  function resumeAuto() { if (autoArmed) startAuto(); }
+  function disarmAuto() { autoArmed = false; clearTimeout(autoTimer); }
+  function fireAuto() { if (!autoArmed) return; disarmAuto(); goNext(); }
+  // On the whole document: the scroll layer itself lets taps through (pointer-events: none).
+  for (const type of ['pointerdown', 'click', 'wheel', 'touchmove', 'keydown'])
+    document.addEventListener(type, restartAuto, { passive: true, capture: true });
+  document.addEventListener('scroll', restartAuto, { passive: true, capture: true });
+
   async function leave() {
+    disarmAuto();
     busy = true;   // set before any await, so a fast double tap can't start a second flight
     setNav(false);
     await Promise.all([scrolls[current].close(), settleZoom()]);
     frame.classList.remove('scroll-open');
   }
 
-  next.addEventListener('click', async () => {
+  // Next, from the button or the auto-advance timer.
+  async function goNext() {
     if (busy || current < 0) return;
     const me = run, live = () => me === run;
     if (current === last) {
@@ -396,7 +438,9 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     if (live()) await playClip(a, true, () => prime(b));
     if (live()) await playClip(b, true);
     if (live()) await arrive(to);
-  });
+  }
+  next.addEventListener('click', goNext);
+
 
   back.addEventListener('click', async () => {
     if (busy || current <= 0) return;
@@ -429,11 +473,22 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   let started = false;
 
   // The button appears only after the loading screen, when everything is in: the tap opens at once.
-  cta.addEventListener('click', async () => {
-    if (started) return; started = true;
+  // Tapping the gate itself (anywhere on the door, #gateTap) does exactly the same: both call
+  // openGate() from inside their own tap or key event, so the music may start and the first clip
+  // may play. started guards against a second trigger (gate and button, or two quick taps).
+  const gate = $('gateTap');
+  function openGate() {
+    if (started || cta.disabled) return;
+    started = true;
+    gate.hidden = true;
     startMusic();                          // inside the tap
     hideDoorUI();                          // as the door opens
-    await runOpening();
+    runOpening();                          // reaches leg1.play() synchronously, inside the tap
+  }
+  cta.addEventListener('click', openGate);
+  gate.addEventListener('click', openGate);
+  gate.addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') { e.preventDefault(); openGate(); }
   });
 
   async function runOpening() {
@@ -444,7 +499,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     await first;
     if (me !== run) return;
     // The door is open: the control cluster appears as leg 2 begins.
-    await playClip(leg2, true, () => { setTimeout(() => { if (me === run) showDock(true); }, 500); });
+    await playClip(leg2, true, () => { setTimeout(() => { if (me === run) showDock(true); }, DOCK_IN_MS); });
     if (me !== run) return;
     await arrive(0);
   }
@@ -455,6 +510,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   const REPLAY_PAUSE_MS = INTRO.gapMs + INTRO.fadeMs + 800;   // Ganesh ji and the logo fade in, a beat, then the door opens
   function resetToDoor() {
     run++;
+    disarmAuto();
     busy = true; current = -1; setNav(false);
     showDock(false);
     outroCtl.hide(0);
@@ -557,6 +613,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   const everything = splashFirst.then(() => preloadAll(k => { realK = k; })).then(() => {
     // The opening's two clips and the music get their (in-memory) files now, ready for the tap.
     load(leg1); load(leg2);
+    // The first scroll's images, now in memory.
+    document.querySelectorAll<HTMLImageElement>('.es img[data-src]').forEach(img => { img.src = assetUrl(img.dataset.src!); delete img.dataset.src; });
     if (!music.getAttribute('src')) { music.src = assetUrl(music.dataset.src!); music.preload = 'auto'; }
   });
   function hideSplash(fadeMs = SPLASH_FADE_MS): Promise<void> {
@@ -592,6 +650,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
       barDone = true; drawProgress(1);
       await new Promise(r => setTimeout(r, 250));   // the bar's last step (.25s) reaches the end
       cta.disabled = false;
+      gate.hidden = false;
       await hideSplash();
       showDoorUI(true);
       document.documentElement.dataset.ready = '1';

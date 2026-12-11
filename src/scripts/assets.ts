@@ -25,7 +25,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 // Fonts used after the first screen, with sample text so the right unicode subsets load too.
 const FONTS: [string, string][] = [
-  ['400 1em "Yatra One"', 'Vrinda weds Vaibhav 27 January 2027 तिलक शगुन मेहंदी'],
+  ['400 1em "Yatra One"', 'Vrinda weds Vaibhav 27 January 2027 तिलक शगुन हल्दी'],
   ['600 1em "Cinzel"', 'WEDNESDAY Replay Download'],
   ['600 1em "Cormorant Garamond"', 'From 12:30 PM onwards Varmala'],
   ['italic 400 1em "Cormorant Garamond"', 'The celebrations begin'],

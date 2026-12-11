@@ -2,7 +2,8 @@
 // back of the poster (and in the PDF), never on the scrolls, which have no room for it on a
 // 360px phone.
 //
-// Each day becomes one scroll. Fields:
+// Each day becomes one scroll, after the first scroll's invitation (src/data/invitation.ts), and
+// one row block on the back of the poster and one page of the PDF. Fields:
 //   dayName  – shown small and spaced out at the top (e.g. TUESDAY)
 //   date     – the large line under it
 //   intro    – optional italic line under the ornament; leave out to hide
@@ -24,14 +25,6 @@ export interface WeddingDay {
 }
 
 export const days: WeddingDay[] = [
-  {
-    dayName: 'Tuesday',
-    date: '26 January 2027',
-    intro: 'The celebrations begin',
-    events: [
-      { name: 'Mehendi', hindi: 'मेहंदी', time: 'From 12:30 PM onwards', size: 24 },
-    ],
-  },
   {
     dayName: 'Wednesday',
     date: '27 January 2027',

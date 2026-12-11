@@ -1,14 +1,20 @@
 ---
-// Back of the card on screen: every day and event from src/data/events.ts, compact, inside the
-// border's safe area (left 11%, right 11%, top 23%, bottom 13% of the card), then the venue once and
-// a "Get directions" link. Fills its parent (the card box, an inline-size container).
+// Back of the card on screen: every day and event from src/data/events.ts, then the venue once and
+// a "Get directions" link. All in normal flow inside the border's painted centre (left 11%, right
+// 11%, top 23%, bottom 13% of the card), so nothing can overlap: a flex column whose spare height
+// goes into the space between the blocks (tight screen: tight spacing; roomy: more air).
+// Every event row is the same grid: Hindi name over English name on the left, the time on the
+// right, on one line, centred on the row. Fills its parent (the card box, an inline-size container).
+// Short screens: if the content doesn't fit, the script below steps down data-fit levels until it
+// does: 1 minimum spacing, 2 tighter line heights, 3 names and times at 14px (the site's floor;
+// 15px otherwise). Nothing is ever clipped or scaled below that.
 //
 //   lazy  true on the invite: the paper is fetched only once the poster has landed
 //         (data-src-later, see src/scripts/outro.ts).
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cormorant-garamond/600.css';
+import '@fontsource/yatra-one/400.css';
 import CardBands from './CardBands.astro';
-import EventRows from './EventRows.astro';
 import { days } from '../data/events';
 import { outro } from '../data/outro';
 import { splitDate } from '../lib/dates';
@@ -22,17 +28,25 @@ const src = '/assets/outro/poster-back.webp';
   <img class="cb-paper" {...(lazy ? { 'data-src-later': src } : { src })} width="1000" height="1777" alt="" draggable="false" />
   <CardBands />
   <div class="cb-safe">
-    <div class="cb-days">
-      {days.map((day, i) => (
-        <>
-          {i > 0 && <hr class="cb-rule" />}
-          <section class="cb-day">
-            <h3 class="cb-head">{day.dayName} · {splitDate(day.date).dayMonth}</h3>
-            <EventRows events={day.events} variant="compact" />
-          </section>
-        </>
-      ))}
-    </div>
+    {days.map((day, i) => (
+      <>
+        {i > 0 && <hr class="cb-rule" />}
+        <section class="cb-day">
+          <h3 class="cb-head">{day.dayName} · {splitDate(day.date).dayMonth}</h3>
+          <ul class="cb-rows">
+            {day.events.map(e => (
+              <li class="cb-row">
+                <span class="cb-names">
+                  <span class="cb-hindi" lang="hi">{e.hindi}</span>
+                  <span class="cb-name">{e.name}</span>
+                </span>
+                <span class="cb-time">{e.time}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      </>
+    ))}
     <div class="cb-venue">
       <p class="cb-venue-line"><span class="cb-venue-label">Venue:</span> {outro.venue}</p>
       <a class="cb-directions" href={outro.venueMapUrl} target="_blank" rel="noopener">Get directions</a>
@@ -46,28 +60,68 @@ const src = '/assets/outro/poster-back.webp';
   .cb-paper { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: fill;
     pointer-events: none; user-select: none; }
 
-  .cb-safe { position: absolute; left: 11%; right: 11%; top: 23%; bottom: 13%;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 2cqi; }
-  .cb-days { display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }
-  .cb-head { margin: 0 0 1cqi; font-family: 'Cinzel', serif; font-weight: 600; font-size: max(14px, 3cqi);
-    letter-spacing: .1em; text-transform: uppercase; color: #9a6a12; text-align: center; }
-  .cb-rule { width: 100%; height: 0; border: 0; border-top: 1px solid rgba(154, 106, 18, .55); margin: 1.6cqi 0; }
+  /* The painted centre. Blocks are spread with space-evenly; the gaps never go below --gap-min. */
+  .cb-safe { --gap-min: max(4px, 1.2cqi);
+    position: absolute; left: 11%; right: 11%; top: 23%; bottom: 13%;
+    display: flex; flex-direction: column; justify-content: space-evenly; gap: var(--gap-min); }
 
-  /* No text under 14px here (this card is only ever on screen). The shared title band and event
-     rows are floored from here, so the PDF, which also uses them, keeps its own sizes. To fit nine
-     events at 14px, each Hindi name sits beside its English one on a single line. */
+  .cb-head { margin: 0 0 max(4px, 1.2cqi); font-family: 'Cinzel', serif; font-weight: 600; font-size: max(14px, 3.1cqi);
+    line-height: 1.15; letter-spacing: .1em; text-transform: uppercase; color: #9a6a12; text-align: center; }
+  .cb-rule { width: 100%; height: 0; margin: 0; border: 0; border-top: 1px solid rgba(154, 106, 18, .55); flex: none; }
+
+  .cb-rows { list-style: none; margin: 0; padding: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-auto-rows: 1fr;
+    column-gap: max(10px, 3cqi); row-gap: max(5px, 1.4cqi); }
+  .cb-row { display: contents; }
+  .cb-names { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .cb-hindi { font-family: 'Yatra One', serif; font-size: max(15px, 3.4cqi); line-height: 1.1; color: #8a3a2a; }
+  .cb-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.3cqi);
+    line-height: 1.05; color: #6E2545; }
+  .cb-time { align-self: center; text-align: right; white-space: nowrap;
+    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.3cqi); line-height: 1.1; color: #8a5a10; }
+
+  .cb-venue { display: flex; flex-direction: column; align-items: center; gap: max(2px, .6cqi); text-align: center;
+    margin-top: max(6px, 1.6cqi); }
+  .cb-venue-line { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
+    font-size: max(15px, 3.2cqi); line-height: 1.15; color: #6E2545; }
+  .cb-venue-label { color: #9a6a12; }
+  .cb-directions { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.2cqi);
+    line-height: 1.2; color: #8a3a2a; text-decoration: underline; text-underline-offset: .25em; padding: .4cqi 2cqi; }
+
+  /* Fit levels (set by the script below, only when needed). */
+  .cb[data-fit] .cb-safe { --gap-min: 2px; }
+  .cb[data-fit] .cb-rows { row-gap: 2px; }
+  .cb[data-fit] .cb-head { margin-bottom: 2px; }
+  .cb[data-fit] .cb-venue { margin-top: 4px; }
+  .cb[data-fit='2'] :is(.cb-name, .cb-venue-line, .cb-directions, .cb-head, .cb-time),
+  .cb[data-fit='3'] :is(.cb-name, .cb-venue-line, .cb-directions, .cb-head, .cb-time) { line-height: 1; }
+  .cb[data-fit='2'] .cb-hindi, .cb[data-fit='3'] .cb-hindi { line-height: 1.05; }   /* room for the matras */
+  .cb[data-fit='3'] :is(.cb-hindi, .cb-name, .cb-time, .cb-venue-line, .cb-directions) { font-size: max(14px, 3.1cqi); }
+  .cb[data-fit='3'] .cb-rows { row-gap: 1px; }
+  .cb[data-fit='3'] .cb-directions { padding-block: 0; }
+
+  /* The title band above (shared with the PDF) is floored here only. */
   .cb :global(.cbn-line--2) { font-size: max(14px, 3.6cqi); }
   .cb :global(.cbn-dates) { font-size: max(14px, 3.4cqi); }
-  .cb .cb-safe :global(.er--compact) { gap: max(4px, .9cqi); }
-  .cb .cb-safe :global(.er--compact .er-names) { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .45em; }
-  .cb .cb-safe :global(.er--compact .er-hindi) { font-size: max(14px, 3.15cqi); }
-  .cb .cb-safe :global(.er--compact .er-name), .cb .cb-safe :global(.er--compact .er-time) { font-size: max(14px, 3cqi); }
-
-  .cb-venue { display: flex; flex-direction: column; align-items: center; gap: .8cqi; text-align: center; }
-  .cb-venue-line { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
-    font-size: max(14px, 3.1cqi); line-height: 1.2; color: #6E2545; }
-  .cb-venue-label { color: #9a6a12; }
-  .cb-directions { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(14px, 3.1cqi);
-    color: #8a3a2a; text-decoration: underline; text-underline-offset: .25em;
-    padding: .6cqi 2cqi; }
 </style>
+
+<script>
+  // Step through the fit levels until the content fits the painted centre (see the top comment).
+  // Runs whenever the card's size changes; the back face is laid out even while it is turned away.
+  const card = document.querySelector<HTMLElement>('.cb');
+  const safe = card?.querySelector<HTMLElement>('.cb-safe');
+  if (card && safe) {
+    // (space-evenly centres an overflow, so compare the first and last blocks with the edges.)
+    const fits = () => {
+      const r = safe.getBoundingClientRect();
+      return safe.firstElementChild!.getBoundingClientRect().top >= r.top - 1
+        && safe.lastElementChild!.getBoundingClientRect().bottom <= r.bottom + 1;
+    };
+    const fit = () => {
+      delete card.dataset.fit;
+      for (let level = 1; level <= 3 && !fits(); level++) card.dataset.fit = String(level);
+    };
+    new ResizeObserver(fit).observe(safe);
+    document.fonts?.ready.then(fit);
+  }
+</script>

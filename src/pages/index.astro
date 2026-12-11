@@ -1,5 +1,7 @@
 ---
 import EventScroll from '../components/EventScroll.astro';
+import ScrollInvitation from '../components/ScrollInvitation.astro';
+import { invitation } from '../data/invitation';
 import Outro from '../components/Outro.astro';
 import Icon from '../components/Icon.astro';
 import { cardPdf } from '../data/outro';
@@ -44,6 +46,7 @@ const manifest = [...new Set([
   ...clips.map(c => `/assets/${c.video}`),
   ...clips.filter(c => !c.eager).flatMap(c => [`/assets/${c.start}`, `/assets/${c.end}`]),
   ...outroImages,
+  invitation.ganesh.src, invitation.shloka.src,   // the first scroll's two images
   ...new Set(stopTracks),
 ])].map(url => ({ url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
 // Loading screen objects, shown one at a time in this order (opening.ts shuffles them). They are
@@ -139,6 +142,10 @@ const splashObjects = [
               calc((50cqh - 464 * var(--u) - var(--pad-t) - var(--pad-b) - var(--cta-h) - var(--gap)) * 620 / 409)); }
   .door-foot .cta { opacity:0; pointer-events:auto; flex:none; }
 
+  .gate-tap { position:absolute; inset:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .gate-tap[hidden] { display:none; }
+  .gate-tap:focus-visible { outline:2px solid #ecc478; outline-offset:-6px; }
+
   /* Hook: added to #frame while a stop's scroll is up. */
   .scroll-open { }
 
@@ -218,6 +225,10 @@ const splashObjects = [
     </div>
   </div>
 
+  <!-- The closed gate as one big button: tapping anywhere on it opens it, as "Tap to open" does
+       (opening.ts, openGate). Shown only while that button is live. -->
+  <div class="gate-tap" id="gateTap" role="button" tabindex="0" aria-label="Open the invitation" hidden></div>
+
   <!-- First screen, over the closed window: Ganesh ji on the wall above it; the logo (added in
        code, never baked into the video, CLAUDE.md) and the button below it. -->
   <div class="door-top"><img class="ganesh" id="ganesh" src="/assets/ui/ganesh.webp" alt="Ganesh ji" draggable="false"></div>
@@ -229,7 +240,8 @@ const splashObjects = [
   <!-- Event scrolls, one per stop: each unrolls over its stop's held last frame -->
   <div class="scroll-layer">
     <div class="scroll-stack">
-      {days.map((day, i) => <EventScroll day={day} id={`eventScroll${i + 1}`} />)}
+      <EventScroll id="eventScroll1" label="Wedding invitation"><ScrollInvitation /></EventScroll>
+      {days.map((day, i) => <EventScroll day={day} id={`eventScroll${i + 2}`} />)}
     </div>
     <nav class="scroll-nav" id="scrollNav" aria-label="Event days">
       <button type="button" class="btn btn--secondary" id="scrollBack" disabled><Icon name="prev" /><span>Previous</span></button>

@@ -1,5 +1,6 @@
 ---
-// One day's event scroll. Text comes from src/data/events.ts; open/close is driven by
+// One scroll. Given a `day`, it shows that day from src/data/events.ts; without one it shows its
+// slot instead (the first scroll's invitation, ScrollInvitation.astro). Open/close is driven by
 // src/scripts/event-scroll.ts (createScroll). --p on .es-stage is the resting state, 0 (rolled)
 // or 1 (open); the unroll itself animates only transforms, so it runs on the GPU compositor and
 // stays smooth on phones.
@@ -9,18 +10,19 @@ import '@fontsource/cormorant-garamond/400-italic.css';   // intro line
 import '@fontsource/cinzel/600.css';               // day name
 import type { WeddingDay } from '../data/events';
 
-interface Props { day: WeddingDay; id?: string; }
-const { day, id } = Astro.props;
-// Long time strings ("From 12:30 PM onwards") get tighter tracking, and their own line under the
-// Hindi name (with the 14px floor they no longer fit beside it on a narrow phone).
+interface Props { day?: WeddingDay; id?: string; label?: string; }
+const { day, id, label } = Astro.props;
+// Long time strings (over 12 characters, e.g. "From 12:30 PM onwards") get tighter tracking, and
+// their own line under the Hindi name (with the 14px floor they don't fit beside it on a phone).
 const tight = (t: string) => t.length > 12;
 ---
 
-<div class="es" id={id} aria-label={`${day.dayName}, ${day.date}`} role="region">
+<div class="es" id={id} aria-label={label ?? (day ? `${day.dayName}, ${day.date}` : undefined)} role="region">
   <div class="es-stage">
     <div class="es-body"><div class="es-body-in">
       <img class="es-paper" src="/assets/scroll-pieces/scroll-body.webp" width="925" height="1216" alt="" draggable="false" />
       <div class="es-content">
+        {day ? <>
         <p class="es-day">{day.dayName}</p>
         <p class="es-date">{day.date}</p>
         <p class="es-orn" aria-hidden="true">❖ ❖ ❖</p>
@@ -35,6 +37,7 @@ const tight = (t: string) => t.length > 12;
             </li>
           ))}
         </ul>
+        </> : <slot />}
       </div>
     </div></div>
     <img class="es-top" src="/assets/scroll-pieces/scroll-top.webp" width="925" height="128" alt="" draggable="false" />

@@ -1,0 +1,50 @@
+---
+// The first scroll's content: the invitation. Copy from src/data/invitation.ts; the welcome line,
+// names, date and venue from src/data/outro.ts. Goes in EventScroll's slot, so --fs (one pixel of
+// type on a 340px-wide scroll) is inherited from it. Every text is at least 14px (the blessing
+// 16px). Each block is an .es-line, written on one after another as the scroll opens.
+// The two images carry data-src: they are in the asset manifest and get their in-memory file
+// once everything has loaded (src/scripts/opening.ts).
+import '@fontsource/cinzel/600.css';
+import '@fontsource/cormorant-garamond/400-italic.css';
+import '@fontsource/yatra-one/400.css';
+import { invitation } from '../data/invitation';
+import { outro } from '../data/outro';
+
+const { ganesh, shloka } = invitation;
+const [bride, weds, groom] = outro.titleLines;
+// The sloka's text band, as object-fit/object-position values.
+const bandRatio = `${shloka.width} / ${shloka.band.height}`;
+const bandY = `${(shloka.band.top / (shloka.height - shloka.band.height)) * 100}%`;
+---
+
+<p class="es-line inv-heading">{invitation.heading}</p>
+<p class="es-line inv-blessing">{invitation.blessing[0]}<br />{invitation.blessing[1]}</p>
+<img class="es-line inv-ganesh" data-src={ganesh.src} width={ganesh.width} height={ganesh.height} alt={ganesh.alt} draggable="false" />
+<img class="es-line inv-shloka" data-src={shloka.src} width={shloka.width} height={shloka.height} alt={shloka.alt} draggable="false"
+  style={`aspect-ratio:${bandRatio};object-position:50% ${bandY}`} />
+<p class="es-line inv-welcome">{outro.welcome}</p>
+<p class="es-line inv-names" aria-label={outro.names}><span aria-hidden="true">{bride} <span class="inv-weds">{weds}</span> {groom}</span></p>
+<p class="es-line inv-date">{outro.date}</p>
+<p class="es-line inv-venue">{outro.venue}</p>
+
+<style>
+  /* Spacing is in --fs so it shrinks with the scroll; text sizes are floored. */
+  p { margin: 0; text-align: center; }
+  .inv-heading { font-family: 'Cinzel', serif; font-weight: 600; color: #9a6a12; letter-spacing: .04em;
+    font-size: max(17px, calc(19 * var(--fs))); line-height: 1.1; }
+  .inv-blessing { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; color: #6E2545;
+    font-size: max(16px, calc(16 * var(--fs))); line-height: 1.12; margin-top: calc(3 * var(--fs)); }
+  img { display: block; height: auto; user-select: none; -webkit-user-drag: none; }
+  .inv-ganesh { width: var(--inv-ganesh-w, 78%); margin-top: calc(7 * var(--fs)); }
+  .inv-shloka { width: var(--inv-shloka-w, 88%); height: auto; object-fit: cover; margin-top: calc(4 * var(--fs)); }
+  .inv-welcome { font-family: 'Yatra One', serif; color: #8a3a2a; font-size: max(14px, calc(14 * var(--fs)));
+    line-height: 1.15; margin-top: calc(6 * var(--fs)); }
+  .inv-names { font-family: 'Yatra One', serif; color: #6E2545; font-size: max(20px, calc(23 * var(--fs)));
+    line-height: 1.1; margin-top: calc(4 * var(--fs)); white-space: nowrap; }
+  .inv-weds { font-size: max(14px, .62em); color: #8a3a2a; }
+  .inv-date { font-family: 'Cinzel', serif; font-weight: 600; color: #9a6a12; letter-spacing: .06em;
+    font-size: max(14px, calc(14 * var(--fs))); line-height: 1.2; margin-top: calc(4 * var(--fs)); }
+  .inv-venue { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; color: #6E2545;
+    font-size: max(14px, calc(15 * var(--fs))); line-height: 1.12; margin-top: calc(1 * var(--fs)); }
+</style>

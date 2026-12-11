@@ -25,7 +25,7 @@ const { day } = Astro.props;
       <p class="dp-date">{day.date}</p>
       <p class="dp-orn" aria-hidden="true">❖ ❖ ❖</p>
       {day.intro && <p class="dp-intro">{day.intro}</p>}
-      <EventRows events={day.events} variant="roomy" />
+      <EventRows events={day.events} />
     </div>
     <div class="dp-foot">
       <p class="dp-venue"><span class="dp-venue-label">Venue</span>{outro.venue}</p>
@@ -47,25 +47,25 @@ const { day } = Astro.props;
   .dp-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; }
   :where(.dp-main p) { margin: 0; }   /* zero specificity: the margins below win */
-  .dp-dayname { font-family: 'Cinzel', serif; font-weight: 600; font-size: 3.6cqi; letter-spacing: .3em; padding-left: .3em;
+  .dp-dayname { font-family: 'Cinzel', serif; font-weight: 600; font-size: 4.2cqi; letter-spacing: .3em; padding-left: .3em;
     text-transform: uppercase; color: #9a6a12; }
-  .dp-date { font-family: 'Yatra One', serif; font-size: 6.4cqi; line-height: 1.15; color: #6E2545; margin-top: .4cqi; }
-  .dp-orn { font-size: 3cqi; letter-spacing: .35em; padding-left: .35em; color: #b07a1e; margin: 1.6cqi 0 2cqi; }
-  .dp-intro { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; font-size: 4.4cqi;
+  .dp-date { font-family: 'Yatra One', serif; font-size: 7.5cqi; line-height: 1.15; color: #6E2545; margin-top: .4cqi; }
+  .dp-orn { font-size: 3.5cqi; letter-spacing: .35em; padding-left: .35em; color: #b07a1e; margin: 1.6cqi 0 2cqi; }
+  .dp-intro { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 400; font-size: 5.2cqi;
     color: #6E2545; margin-bottom: 3cqi; }
 
   /* Bottom: venue left, QR right, both inside the border. */
   /* Lifted clear of the bottom stamps, which reach into the border's corners. */
   .dp-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 3cqi; margin-bottom: 4.5cqi; }
   .dp-venue { margin: 0; display: flex; flex-direction: column; gap: .6cqi; flex: 1; min-width: 0;
-    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 3.7cqi; line-height: 1.2; color: #6E2545; }
-  .dp-venue-label { font-family: 'Cinzel', serif; font-weight: 600; font-size: 2.8cqi; letter-spacing: .2em;
+    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 4.4cqi; line-height: 1.2; color: #6E2545; }
+  .dp-venue-label { font-family: 'Cinzel', serif; font-weight: 600; font-size: 3.3cqi; letter-spacing: .2em;
     text-transform: uppercase; color: #9a6a12; }
   /* The QR is shown as is (black on white with its own quiet margin) on a plain cream tile. */
   .dp-qr { margin: 0; flex: none; display: flex; flex-direction: column; align-items: center; gap: .8cqi;
     padding: 1.4cqi 1.4cqi 1.2cqi; background: #fdf3e0; border-radius: 1.8cqi;
     box-shadow: 0 0 0 1px rgba(154, 106, 18, .35); }
   .dp-qr img { width: 18cqi; height: 18cqi; display: block; image-rendering: pixelated; }
-  .dp-qr figcaption { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 2.5cqi;
+  .dp-qr figcaption { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 2.9cqi;
     color: #6E2545; white-space: nowrap; }
 </style>

@@ -11,11 +11,11 @@
  */
 export const site = {
   siteUrl: 'https://vaibhav-vrinda-wedding.vercel.app',
-  title: 'Vrinda weds Vaibhav | 26 to 28 January 2027, Jaipur',
+  title: 'Vrinda weds Vaibhav | 27 to 28 January 2027, Jaipur',
   description:
-    'Three days of celebration in Jaipur, 26 to 28 January 2027. Open the invitation for every event, time and the venue.',
+    'Two days of celebration in Jaipur, 27 to 28 January 2027. Open the invitation for every event, time and the venue.',
   ogImage: '/og.jpg',
-  ogImageAlt: 'Vrinda and Vaibhav wedding invitation, Jaipur, 26 to 28 January 2027',
+  ogImageAlt: 'Vrinda and Vaibhav wedding invitation, Jaipur, 27 to 28 January 2027',
   themeColor: '#6E2545',
 };
 
