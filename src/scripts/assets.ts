@@ -17,6 +17,9 @@ const key = (url: string) => new URL(url, location.href).pathname;
 export const assetUrl = (url: string) => blobs.get(key(url)) ?? url;
 
 const CONCURRENCY = 4;
+// A connection that stops sending without failing would leave the bar stuck: a file that gets no
+// bytes for this long is aborted and retried.
+const STALL_MS = 15000;
 const RETRIES = 3;
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
@@ -32,8 +35,12 @@ const FONTS: [string, string][] = [
 async function fetchOne(entry: AssetEntry, onBytes: (n: number) => void): Promise<void> {
   for (let attempt = 0; attempt <= RETRIES; attempt++) {
     let got = 0;
+    const abort = new AbortController();
+    let stall = 0;
+    const alive = () => { clearTimeout(stall); stall = window.setTimeout(() => abort.abort(), STALL_MS); };
     try {
-      const res = await fetch(entry.url, { cache: 'force-cache' });
+      alive();
+      const res = await fetch(entry.url, { cache: 'force-cache', signal: abort.signal });
       if (!res.ok) throw new Error(String(res.status));
       let blob: Blob;
       if (res.body) {
@@ -41,15 +48,18 @@ async function fetchOne(entry: AssetEntry, onBytes: (n: number) => void): Promis
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
+          alive();
           parts.push(value); got += value.byteLength; onBytes(value.byteLength);
         }
         blob = new Blob(parts, { type: res.headers.get('content-type') ?? '' });
       } else {
         blob = await res.blob(); got = blob.size; onBytes(got);
       }
+      clearTimeout(stall);
       blobs.set(key(entry.url), URL.createObjectURL(blob));
       return;
     } catch {
+      clearTimeout(stall);
       onBytes(-got);                       // take back a failed attempt's bytes
       if (attempt < RETRIES) await sleep(800 * (attempt + 1));
     }

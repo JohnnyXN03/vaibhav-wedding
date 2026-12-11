@@ -60,14 +60,42 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   /* ---------- music ---------- */
   const music = $<HTMLAudioElement>('music'), soundBtn = $<HTMLButtonElement>('sound');
   const MUTE_KEY = 'vv-sound-off';
+  // Volume and mute go through Web Audio gain nodes: iPhone Safari ignores an audio element's
+  // volume (it is always 1), so fading music.volume would do nothing there and the end of the song
+  // would cut off. The graph is built on the first tap (an AudioContext needs one). Where Web Audio
+  // is missing, the element's own volume and muted are used instead.
+  type Ctx = AudioContext;
+  let audio: { ctx: Ctx; fade: GainNode; mute: GainNode } | undefined;
+  let level = 0, mutedNow = false;
+  function ensureAudio() {
+    if (!audio) {
+      const AC: typeof AudioContext | undefined = window.AudioContext ?? (window as any).webkitAudioContext;
+      if (AC) try {
+        // iOS: play through the silent switch, as the plain <audio> element does.
+        const session = (navigator as any).audioSession;
+        if (session) try { session.type = 'playback'; } catch {}
+        const ctx = new AC();
+        const fade = ctx.createGain(), mute = ctx.createGain();
+        ctx.createMediaElementSource(music).connect(fade).connect(mute).connect(ctx.destination);
+        audio = { ctx, fade, mute };
+        music.volume = 1; music.muted = false;
+        applyLevel(); applyMute();
+      } catch { audio = undefined; }
+    }
+    if (audio && audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {});
+  }
+  function applyLevel() { if (audio) audio.fade.gain.value = level; else music.volume = level; }
+  function applyMute() { if (audio) audio.mute.gain.value = mutedNow ? 0 : 1; else music.muted = mutedNow; }
+  // For tests: the level and mute actually applied, whichever path is in use.
+  (music as any).vvState = () => ({ level, muted: mutedNow, webAudio: !!audio, ctx: audio?.ctx.state });
   let fadeRaf = 0;
   function fadeVolume(to: number, ms: number): Promise<void> {
     cancelAnimationFrame(fadeRaf);
-    const from = music.volume, t0 = performance.now();
+    const from = level, t0 = performance.now();
     return new Promise(resolve => {
       const step = (n: number) => {
         const k = Math.max(0, Math.min(1, (n - t0) / ms));
-        music.volume = from + (to - from) * k;
+        level = from + (to - from) * k; applyLevel();
         if (k < 1) fadeRaf = requestAnimationFrame(step); else resolve();
       };
       fadeRaf = requestAnimationFrame(step);
@@ -82,7 +110,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     musicEnded = false; endToken++;
     if (!music.getAttribute('src')) music.src = assetUrl(music.dataset.src!);
     if (fromStart && music.readyState > 0) music.currentTime = 0;
-    music.volume = 0; music.play().catch(() => {}); fadeVolume(.75, 2600);
+    ensureAudio();                     // inside a tap: builds or resumes the audio graph
+    level = 0; applyLevel(); music.play().catch(() => {}); fadeVolume(.75, 2600);
   }
   function endMusic() {
     if (musicEnded) return;
@@ -113,19 +142,26 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   try { userMuted = sessionStorage.getItem(MUTE_KEY) === '1'; } catch {}
   function setSound(on: boolean) {
     userMuted = !on;
-    music.muted = !on;
+    mutedNow = !on; applyMute();
     showSound(on);
     try { on ? sessionStorage.removeItem(MUTE_KEY) : sessionStorage.setItem(MUTE_KEY, '1'); } catch {}
   }
   setSound(!userMuted);
   soundBtn.addEventListener('click', () => {
     if (musicEnded) { setSound(true); startMusic(true); return; }   // the song again, from the start
-    setSound(music.muted);
+    ensureAudio();
+    setSound(mutedNow);
   });
   let resumeOnShow = false;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { resumeOnShow = !music.paused && !musicEnded; music.pause(); }
-    else if (resumeOnShow && !musicEnded) { resumeOnShow = false; music.play().catch(() => {}); }
+    if (document.hidden) { resumeOnShow = !music.paused && !musicEnded; music.pause(); return; }
+    // iOS suspends ("interrupts") the audio context in the background; wake it again.
+    if (audio && audio.ctx.state !== 'running') audio.ctx.resume().catch(() => {});
+    if (resumeOnShow && !musicEnded) { resumeOnShow = false; music.play().catch(() => {}); }
+    // A phone may pause a playing clip in the background without resuming it, and a flight waits
+    // for its clip's 'ended': restart any clip that was mid-flight.
+    for (const c of clips.values())
+      if (c.live && c.video.paused && !c.video.ended) c.video.play().catch(() => {});
   });
 
   /* ---------- control cluster ---------- */
