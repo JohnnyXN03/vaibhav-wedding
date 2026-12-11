@@ -11,6 +11,7 @@ import { stopTracks } from '../data/music';
 import '../styles/buttons.css';
 import '../styles/scroll-layer.css';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 // The loading screen's two fonts, preloaded so its text doesn't re-wrap (and shift the stage)
 // when they arrive late on a slow connection. Same files the @font-face rules use.
 import fontSplashText from '@fontsource/cormorant-garamond/files/cormorant-garamond-latin-400-italic.woff2?url';
@@ -35,6 +36,14 @@ const clips = [
   ...['leg3a', 'leg3b', 'leg4a', 'leg4b'].map(id => ({
     id: `${id}-rev`, eager: false, video: `${id}-rev.mp4`, start: `${id}-end.webp`, end: `${id}-start.webp` })),
 ];
+// Give each animation file a new cache key only when its bytes change.
+const versions = new Map<string, string>();
+for (const file of new Set(clips.flatMap(c => [c.video, c.start, c.end]))) {
+  const url = `/assets/${file}`;
+  const bytes = fs.readFileSync(path.join(process.cwd(), 'public', url));
+  const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16);
+  versions.set(url, `${url}?v=${hash}`);
+}
 const src = (eager: boolean, url: string) => eager ? { src: url } : { 'data-src': url };
 
 // Downloaded up front behind the first screen's progress bar (src/scripts/assets.ts): every
@@ -48,7 +57,7 @@ const manifest = [...new Set([
   ...outroImages,
   invitation.ganesh.src, invitation.namah.src,   // the first scroll's Ganesh ji and Namah
   ...new Set(stopTracks),
-])].map(url => ({ url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
+])].map(url => ({ url: versions.get(url) ?? url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
 // Loading screen objects, shown one at a time in this order (opening.ts shuffles them). They are
 // the splash's own images, not in the asset manifest: the peacock is preloaded at high priority so
 // it appears with the logo; the rest follow at normal priority, ahead of the big (low-priority) download. `scale` evens out their visual weight
@@ -226,9 +235,9 @@ const splashObjects = [
     <div class="camera" id="camera">
       {clips.map((c, i) => (
         <div class:list={['layer', { 'is-first': i === 0 }]} id={`${c.id}Layer`}>
-          <img class="art clip-end" {...src(c.eager, `/assets/${c.end}`)} alt="" draggable="false" />
-          <video class="art" id={c.id} data-src={`/assets/${c.video}`} muted playsinline preload="none"></video>
-          <img class="art clip-start" {...src(c.eager, `/assets/${c.start}`)} alt="" draggable="false" />
+          <img class="art clip-end" {...src(c.eager, versions.get(`/assets/${c.end}`)!)} alt="" draggable="false" />
+          <video class="art" id={c.id} data-src={versions.get(`/assets/${c.video}`)} muted playsinline preload="none"></video>
+          <img class="art clip-start" {...src(c.eager, versions.get(`/assets/${c.start}`)!)} alt="" draggable="false" />
         </div>
       ))}
       <!-- Back: the previous stop's held frame cross-fades in here, above everything else -->

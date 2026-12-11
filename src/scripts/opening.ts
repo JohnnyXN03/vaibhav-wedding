@@ -26,9 +26,9 @@ import { preloadAll, assetUrl } from './assets';
 import { stopTracks } from '../data/music';
 
 const STOPS = [
-  { clips: ['leg1', 'leg2'],   hold: '/assets/leg2-end.webp'  },   // Hawa Mahal
-  { clips: ['leg3a', 'leg3b'], hold: '/assets/leg3b-end.webp' },   // Amer
-  { clips: ['leg4a', 'leg4b'], hold: '/assets/leg4b-end.webp' },   // Jal Mahal
+  { clips: ['leg1', 'leg2']  },   // Hawa Mahal
+  { clips: ['leg3a', 'leg3b'] },   // Amer
+  { clips: ['leg4a', 'leg4b'] },   // Jal Mahal
 ];
 // The way back from stop i: the leg that led to it, each clip played in reverse, last clip first.
 const backClips = (i: number) => [...STOPS[i].clips].reverse().map(id => `${id}-rev`);
@@ -457,7 +457,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   async function showHold(i: number, fadeMs: number) {
     hold.getAnimations().forEach(a => a.cancel());
-    hold.src = assetUrl(STOPS[i].hold);
+    const end = clip(STOPS[i].clips[1]).end;
+    hold.src = end.dataset.src ? assetUrl(end.dataset.src) : end.src;
     await hold.decode().catch(() => {});
     toTop(hold);
     hold.style.visibility = 'visible';
