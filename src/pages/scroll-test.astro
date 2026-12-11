@@ -1,4 +1,5 @@
 ---
+import Analytics from '@vercel/analytics/astro';
 // Preview of the event scrolls without playing the videos: /scroll-test?day=1 (or 2, 3).
 // Unrolls on load over the crimson wall colour. "Next" rolls it up; "Unroll again" replays.
 import EventScroll from '../components/EventScroll.astro';
@@ -61,5 +62,6 @@ import Icon from '../components/Icon.astro';
   const imgs = [...el.querySelectorAll('img')].map((i) => i.decode().catch(() => {}));
   Promise.all([...imgs, document.fonts.ready]).then(open);
 </script>
+<Analytics />
 </body>
 </html>
