@@ -5,7 +5,8 @@
 // or 1 (open); the unroll itself animates only transforms, so it runs on the GPU compositor and
 // stays smooth on phones.
 import '@fontsource/yatra-one/400.css';            // date, event names, Hindi (Devanagari subset included)
-import '@fontsource/cormorant-garamond/600.css';   // times
+import '@fontsource/cormorant-garamond/600.css';   // the dot between the Hindi name and the time
+import '../styles/tokens.css';                     // --font-time: the times
 import '@fontsource/cormorant-garamond/400-italic.css';   // intro line
 import '@fontsource/cinzel/600.css';               // day name
 import type { WeddingDay } from '../data/events';
@@ -91,13 +92,16 @@ const tight = (t: string) => t.length > 12;
     transform: translateY(calc(var(--p, 0) * 1216 / 117 * 100%)); }
 
   /* ---------- text ---------- */
-  /* Every line is at least 14px on screen (times 15px): sizes scale with the scroll but are
+  /* Every line is at least 14px on screen (times 17px): sizes scale with the scroll but are
      floored with max(), so a narrow phone keeps them readable. */
   /* Padding keeps clear of the gold flourishes (top 9%, bottom 15% of the body) and the floral
      borders (17% each side). */
   .es-content { position: absolute; top: 9%; bottom: 15%; left: 17%; right: 17%;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     text-align: center; opacity: 0; }
+  /* The invitation (scroll 1) has more to say: it also uses the plain paper above the bottom
+     flourish (10% instead of 15%) and a little more at the top. */
+  .es-content:has(> :global(.inv)) { top: 8%; bottom: 10%; }
   :where(.es-content p, .es-events) { margin: 0; padding: 0; }   /* zero specificity: rules below win */
 
   .es-day { font-family: 'Cinzel', serif; font-weight: 600; font-size: max(14px, calc(11 * var(--fs)));
@@ -116,12 +120,12 @@ const tight = (t: string) => t.length > 12;
   .es-name, .es-sub { display: block; }
   .es-name { font-family: 'Yatra One', serif; font-size: max(16px, calc(var(--size, 19) * var(--fs)));
     color: #6E2545; line-height: 1.1; }
-  .es-sub { white-space: nowrap; line-height: 1.35; margin-top: calc(.5 * var(--fs)); }
+  .es-sub { white-space: nowrap; line-height: 1.25; margin-top: calc(.5 * var(--fs)); }
   .es-hindi { font-family: 'Yatra One', serif; font-size: max(14px, calc(12 * var(--fs))); color: #8a3a2a; }
   .es-dot { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: max(15px, calc(12.5 * var(--fs))); color: #8a5a10; }
-  .es-time { font-family: 'Cormorant Garamond', serif; font-weight: 600; font-size: max(15px, calc(12.5 * var(--fs)));
-    letter-spacing: .14em; text-transform: uppercase; color: #8a5a10; }
-  .es-time--tight { letter-spacing: .04em; }
+  .es-time { font-family: var(--font-time); font-weight: 400; font-size: max(17px, calc(15 * var(--fs)));
+    letter-spacing: .02em; color: #6E2545; }
+  .es-time--tight { letter-spacing: 0; }
   .es-sub--stack { display: flex; flex-direction: column; align-items: center; }
   .es-sub--stack .es-dot { display: none; }
 </style>

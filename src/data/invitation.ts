@@ -1,18 +1,23 @@
 // The first scroll: the invitation itself (shown at the first stop, over the Hawa Mahal).
-// Its copy lives here; the welcome line, the names, the date and the venue come from
-// src/data/outro.ts so they are written in one place only.
+// Its copy lives here; the welcome line and the names come from src/data/outro.ts, and so does
+// the venue, split after its first comma into two lines ("Varmala Resort and Banquet" /
+// "Jagatpura, Jaipur").
 //
-//   heading    the gold heading at the top
-//   blessing   the two burgundy lines under it
-//   ganesh     the "Shri Ganeshaya Namah" image (crimson on transparent)
-//   shloka     the Vakratunda Mahakaya sloka image, with its own side bars. On screen only its
-//              text band is shown (`band`: top and height in the image's pixels); the faint
-//              blotches above and below it are cropped away.
+//   ganesh     Ganesh ji line art in dark antique gold, made for the cream scroll
+//   sloka      the Vakratunda Mahakaya sloka as live text, one entry per line
+//   heading    the gold heading under the sloka
+//   subtitle   the one burgundy line under the heading
+//   date       this scroll's date (the poster keeps outro.date)
+
+import { outro } from './outro';
+
+const [venueName, ...venueArea] = outro.venue.split(', ');
 
 export const invitation = {
+  ganesh: { src: '/assets/scroll1/ganesh-dark.webp', width: 400, height: 481, alt: 'Ganesh ji' },
+  sloka: ['वक्रतुण्ड महाकाय', 'सूर्यकोटि समप्रभ ।', 'निर्विघ्नं कुरु मे देव', 'सर्वकार्येषु सर्वदा ॥'],
   heading: 'Wedding Invitation',
-  blessing: ['With the blessings of our families', 'we joyfully invite you to celebrate'] as [string, string],
-  ganesh: { src: '/assets/scroll1/ganesh-namah.webp', width: 720, height: 208, alt: 'Shri Ganeshaya Namah' },
-  shloka: { src: '/assets/scroll1/shloka.webp', width: 619, height: 411, alt: 'Vakratunda Mahakaya sloka',
-            band: { top: 126, height: 154 } },
+  subtitle: 'With the blessings of our families',
+  date: '27 & 28 January 2027',
+  venueLines: [venueName, venueArea.join(', ')] as [string, string],
 };

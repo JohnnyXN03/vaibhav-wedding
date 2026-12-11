@@ -17,7 +17,7 @@ export const outro = {
   titleLines: ['Vrinda', 'weds', 'Vaibhav'] as [string, string, string],
   date: '28 January 2027',
   place: 'Jaipur, India',
-  welcome: 'Sharma and Vashishtha family welcomes you',
+  welcome: 'Vashishtha & Sharma family welcomes you',
   venue: 'Varmala Resort and Banquet, Jagatpura, Jaipur',
   venueMapUrl: 'https://maps.app.goo.gl/8k4p5W8sC8LKeGSC9',
   stripWords: ['save', 'the', 'तारीख'] as [string, string, string],

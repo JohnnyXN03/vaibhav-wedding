@@ -6,14 +6,15 @@
 // Every event row is the same grid: Hindi name over English name on the left, the time on the
 // right, on one line, centred on the row. Fills its parent (the card box, an inline-size container).
 // Short screens: if the content doesn't fit, the script below steps down data-fit levels until it
-// does: 1 minimum spacing, 2 tighter line heights, 3 names and times at 14px (the site's floor;
-// 15px otherwise). Nothing is ever clipped or scaled below that.
+// does: 1 minimum spacing, 2 tighter line heights, 3 names at 14px (the site's floor; 15px
+// otherwise; times stay at 17px). Nothing is ever clipped or scaled below that.
 //
 //   lazy  true on the invite: the paper is fetched only once the poster has landed
 //         (data-src-later, see src/scripts/outro.ts).
 import '@fontsource/cinzel/600.css';
 import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/yatra-one/400.css';
+import '../styles/tokens.css';   // --font-time
 import CardBands from './CardBands.astro';
 import { days } from '../data/events';
 import { outro } from '../data/outro';
@@ -78,11 +79,11 @@ const src = '/assets/outro/poster-back.webp';
   .cb-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.3cqi);
     line-height: 1.05; color: #6E2545; }
   .cb-time { align-self: center; text-align: right; white-space: nowrap;
-    font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.3cqi); line-height: 1.1; color: #8a5a10; }
+    font-family: var(--font-time); font-weight: 400; font-size: max(17px, 3.7cqi); line-height: 1.1; color: #6E2545; }
 
   .cb-venue { display: flex; flex-direction: column; align-items: center; gap: max(2px, .6cqi); text-align: center;
     margin-top: max(6px, 1.6cqi); }
-  .cb-venue-line { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
+  .cb-venue-line { margin: 0; text-wrap: balance; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
     font-size: max(15px, 3.2cqi); line-height: 1.15; color: #6E2545; }
   .cb-venue-label { color: #9a6a12; }
   .cb-directions { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(15px, 3.2cqi);
@@ -96,7 +97,7 @@ const src = '/assets/outro/poster-back.webp';
   .cb[data-fit='2'] :is(.cb-name, .cb-venue-line, .cb-directions, .cb-head, .cb-time),
   .cb[data-fit='3'] :is(.cb-name, .cb-venue-line, .cb-directions, .cb-head, .cb-time) { line-height: 1; }
   .cb[data-fit='2'] .cb-hindi, .cb[data-fit='3'] .cb-hindi { line-height: 1.05; }   /* room for the matras */
-  .cb[data-fit='3'] :is(.cb-hindi, .cb-name, .cb-time, .cb-venue-line, .cb-directions) { font-size: max(14px, 3.1cqi); }
+  .cb[data-fit='3'] :is(.cb-hindi, .cb-name, .cb-venue-line, .cb-directions) { font-size: max(14px, 3.1cqi); }
   .cb[data-fit='3'] .cb-rows { row-gap: 1px; }
   .cb[data-fit='3'] .cb-directions { padding-block: 0; }
 

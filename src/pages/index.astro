@@ -46,7 +46,7 @@ const manifest = [...new Set([
   ...clips.map(c => `/assets/${c.video}`),
   ...clips.filter(c => !c.eager).flatMap(c => [`/assets/${c.start}`, `/assets/${c.end}`]),
   ...outroImages,
-  invitation.ganesh.src, invitation.shloka.src,   // the first scroll's two images
+  invitation.ganesh.src,   // the first scroll's Ganesh ji
   ...new Set(stopTracks),
 ])].map(url => ({ url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
 // Loading screen objects, shown one at a time in this order (opening.ts shuffles them). They are

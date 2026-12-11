@@ -1,0 +1,4 @@
+/* Shared type tokens. Imported by every component that uses them (scrolls, card back, PDF rows).
+   --font-time  every event time ("3:15 PM", "At midnight"). Swap to 'Rozha One', serif to try the
+                alternative (already installed and loaded on the page). */
+:root { --font-time: 'Yatra One', serif; }

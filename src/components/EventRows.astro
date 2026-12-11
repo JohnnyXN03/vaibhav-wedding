@@ -6,6 +6,7 @@
 // (The on-screen card back has its own rows, same pattern: CardBack.astro.)
 import '@fontsource/yatra-one/400.css';
 import '@fontsource/cormorant-garamond/600.css';
+import '../styles/tokens.css';   // --font-time
 import type { WeddingEvent } from '../data/events';
 
 interface Props { events: WeddingEvent[]; }
@@ -36,6 +37,6 @@ const { events } = Astro.props;
   .er-hindi { font-family: 'Yatra One', serif; color: #8a3a2a; line-height: 1.15; font-size: calc(4.72cqi * var(--rs, 1)); }
   .er-name { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; color: #6E2545; line-height: 1.1;
     font-size: calc(4.19cqi * var(--rs, 1)); }
-  .er-time { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; color: #8a5a10;
-    text-align: right; white-space: nowrap; line-height: 1.1; font-size: calc(3.93cqi * var(--rs, 1)); }
+  .er-time { font-family: var(--font-time); font-weight: 400; color: #6E2545;
+    text-align: right; white-space: nowrap; line-height: 1.1; font-size: calc(4.6cqi * var(--rs, 1)); }
 </style>
