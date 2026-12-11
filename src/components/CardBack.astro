@@ -49,15 +49,25 @@ const src = '/assets/outro/poster-back.webp';
   .cb-safe { position: absolute; left: 11%; right: 11%; top: 23%; bottom: 13%;
     display: flex; flex-direction: column; justify-content: space-between; gap: 2cqi; }
   .cb-days { display: flex; flex-direction: column; justify-content: center; flex: 1; min-height: 0; }
-  .cb-head { margin: 0 0 1cqi; font-family: 'Cinzel', serif; font-weight: 600; font-size: 3cqi;
-    letter-spacing: .12em; text-transform: uppercase; color: #9a6a12; text-align: center; }
-  .cb-rule { width: 100%; height: 0; border: 0; border-top: 1px solid rgba(154, 106, 18, .55); margin: 2cqi 0; }
+  .cb-head { margin: 0 0 1cqi; font-family: 'Cinzel', serif; font-weight: 600; font-size: max(14px, 3cqi);
+    letter-spacing: .1em; text-transform: uppercase; color: #9a6a12; text-align: center; }
+  .cb-rule { width: 100%; height: 0; border: 0; border-top: 1px solid rgba(154, 106, 18, .55); margin: 1.6cqi 0; }
+
+  /* No text under 14px here (this card is only ever on screen). The shared title band and event
+     rows are floored from here, so the PDF, which also uses them, keeps its own sizes. To fit nine
+     events at 14px, each Hindi name sits beside its English one on a single line. */
+  .cb :global(.cbn-line--2) { font-size: max(14px, 3.6cqi); }
+  .cb :global(.cbn-dates) { font-size: max(14px, 3.4cqi); }
+  .cb .cb-safe :global(.er--compact) { gap: max(4px, .9cqi); }
+  .cb .cb-safe :global(.er--compact .er-names) { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: .45em; }
+  .cb .cb-safe :global(.er--compact .er-hindi) { font-size: max(14px, 3.15cqi); }
+  .cb .cb-safe :global(.er--compact .er-name), .cb .cb-safe :global(.er--compact .er-time) { font-size: max(14px, 3cqi); }
 
   .cb-venue { display: flex; flex-direction: column; align-items: center; gap: .8cqi; text-align: center; }
   .cb-venue-line { margin: 0; font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
-    font-size: 3.1cqi; line-height: 1.2; color: #6E2545; }
+    font-size: max(14px, 3.1cqi); line-height: 1.2; color: #6E2545; }
   .cb-venue-label { color: #9a6a12; }
-  .cb-directions { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 3.1cqi;
+  .cb-directions { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: max(14px, 3.1cqi);
     color: #8a3a2a; text-decoration: underline; text-underline-offset: .25em;
     padding: .6cqi 2cqi; }
 </style>

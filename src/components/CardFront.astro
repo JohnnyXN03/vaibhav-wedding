@@ -9,6 +9,10 @@
 import '@fontsource/yatra-one/400.css';
 import '@fontsource/cinzel/600.css';
 import { outro } from '../data/outro';
+// "Jaipur, India": the ", India" is dropped on a narrow phone, where the line would not fit at 14px.
+const cut = outro.place.indexOf(',');
+const placeHead = cut < 0 ? outro.place : outro.place.slice(0, cut);
+const placeTail = cut < 0 ? '' : outro.place.slice(cut);
 
 interface Props { animated?: boolean; lazy?: boolean; }
 const { animated = true, lazy = true } = Astro.props;
@@ -26,7 +30,7 @@ const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg
       </span>
     ))}
   </h1>
-  <p class="o-flourish">{outro.date} · {outro.place}</p>
+  <p class="o-flourish">{outro.date} · {placeHead}<span class="o-place-tail">{placeTail}</span></p>
   <p class="o-welcome">{outro.welcome}</p>
   {animated && <div class="o-shimmer" aria-hidden="true"><div class="o-shimmer-band"></div></div>}
 </div>
@@ -58,6 +62,14 @@ const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg
     font-family: 'Yatra One', serif; font-weight: 400; font-size: 3.45cqi; color: #6E2545; opacity: 0; }
 
   .cf--static .o-flourish, .cf--static .o-welcome { opacity: 1; }
+
+  /* On screen (not the PDF, .cf--static) no text is under 14px. The date line keeps one line by
+     dropping ", India" below a 430px-wide poster; the welcome line may take two lines. */
+  .cf:not(.cf--static) .o-flourish { font-size: max(14px, 3.4cqi); }
+  .cf:not(.cf--static) .o-welcome { font-size: max(14px, 3.45cqi); white-space: normal;
+    text-align: center; line-height: 1.05; }
+  .cf:not(.cf--static) .o-line--2 { font-size: max(14px, 4.6cqi); }
+  @container (max-width: 430px) { .cf:not(.cf--static) .o-place-tail { display: none; } }
 
   /* A soft gold sweep over the JAIPUR JUNCTION board (slightly slanted top edge). */
   .o-shimmer { position: absolute; left: 8.8%; top: 68.1%; width: 27%; height: 8.7%; overflow: hidden;

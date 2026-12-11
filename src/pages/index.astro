@@ -149,23 +149,17 @@ const manifest = [...new Set([
 
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
-  /* Control cluster, shown once the door has opened, above every screen: the sound button and
-     Download in the top-left corner, Replay in the top-right. On a phone the three don't fit in
-     one row (each pill keeps its full lotus caps and 15px text), so Download sits under the sound
-     button. --dock-space is the room it takes, which the scrolls and the poster leave free.
-     One row where the frame is wide enough. */
-  .frame { --dock-top:calc(env(safe-area-inset-top) + 10px); --dock-space:calc(var(--dock-top) + 48px + 6px + 48px + 10px); }
+  /* Control cluster, one row across the top once the door has opened, above every screen:
+     sound, Replay, Download, spread with even gaps and a 10px side margin. Visuals are 40px tall
+     (tap targets 44px, see buttons.css). --dock-space is the room it takes, which the scrolls and
+     the poster leave free. On a wide frame the three sit together in the middle. */
+  .frame { --dock-top:calc(env(safe-area-inset-top) + 8px); --dock-space:calc(var(--dock-top) + 40px + 8px); }
   .dock { position:absolute; z-index:20; top:var(--dock-top); left:10px; right:10px;
-          display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"sound . replay" "download download ."; gap:6px;
-          justify-items:start; align-items:center;
+          display:flex; align-items:center; justify-content:space-between; gap:6px;
           pointer-events:none; opacity:0; visibility:hidden; transition:opacity .6s ease, visibility 0s .6s; }
   .dock.is-shown { opacity:1; visibility:visible; transition:opacity .6s ease; }
-  .dock > * { pointer-events:auto; }
-  #sound { grid-area:sound; } #dockDownload { grid-area:download; } #dockReplay { grid-area:replay; justify-self:end; }
-  @container (min-width: 480px) {
-    .frame > * { --dock-space:calc(var(--dock-top) + 48px + 10px); }
-    .dock { grid-template-columns:auto auto 1fr auto; grid-template-areas:"sound download . replay"; }
-  }
+  .dock > * { pointer-events:auto; flex:none; }
+  @container (min-width: 440px) { .dock { justify-content:center; gap:14px; } }
 </style>
 </head>
 <body>
@@ -216,12 +210,12 @@ const manifest = [...new Set([
 
   <!-- Control cluster (see .dock above). Download is a plain link: the PDF loads only when tapped. -->
   <div class="dock" id="dock" role="group" aria-label="Invitation controls">
-    <button type="button" class="btn-round" id="sound" aria-pressed="true" aria-label="Sound on">
+    <button type="button" class="btn-round btn-round--sm" id="sound" aria-pressed="true" aria-label="Sound on">
       <img class="is-on" src="/assets/ui/btn-sound-on.webp" alt="" draggable="false" />
       <img class="is-off" src="/assets/ui/btn-sound-off.webp" alt="" draggable="false" />
     </button>
-    <a class="btn btn--secondary btn--sm" id="dockDownload" href={cardPdf} download="Vrinda-Vaibhav-Wedding-Card.pdf" aria-label="Download the card (PDF)"><Icon name="download" /><span>Download</span></a>
     <button type="button" class="btn btn--secondary btn--sm" id="dockReplay" aria-label="Replay from the start"><Icon name="replay" /><span>Replay</span></button>
+    <a class="btn btn--secondary btn--sm" id="dockDownload" href={cardPdf} download="Vrinda-Vaibhav-Wedding-Card.pdf" aria-label="Download the card (PDF)"><Icon name="download" /><span>Download</span></a>
   </div>
 </div>
 

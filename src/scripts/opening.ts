@@ -73,9 +73,27 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
       fadeRaf = requestAnimationFrame(step);
     });
   }
-  function startMusic() {
+  // The song loops through the flight and stops at the end: when the poster is written and its
+  // button shows ('outro:final'), it fades out over 2s and pauses, and the sound button shows off.
+  // Tapping it then plays the song again from the start, with sound on. Replay starts the song
+  // again too, unless the guest muted it. Hidden tab: paused, and resumed only if it was playing.
+  let musicEnded = false, endToken = 0;
+  function startMusic(fromStart = false) {
+    musicEnded = false; endToken++;
     if (!music.getAttribute('src')) music.src = assetUrl(music.dataset.src!);
+    if (fromStart && music.readyState > 0) music.currentTime = 0;
     music.volume = 0; music.play().catch(() => {}); fadeVolume(.75, 2600);
+  }
+  function endMusic() {
+    if (musicEnded) return;
+    musicEnded = true;
+    const me = ++endToken;
+    showSound(false);
+    fadeVolume(0, matchMedia('(prefers-reduced-motion: reduce)').matches ? 400 : 2000).then(() => {
+      if (me !== endToken) return;
+      music.pause();
+      if (music.readyState > 0) music.currentTime = 0;
+    });
   }
   // Per-stop track hook (src/data/music.ts): a different file fades across; the same file keeps playing.
   async function setTrack(url: string) {
@@ -86,16 +104,29 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
     music.src = next;
     if (playing) { music.play().catch(() => {}); fadeVolume(.75, 1800); }
   }
-  function setSound(on: boolean) {
-    music.muted = !on;
+  function showSound(on: boolean) {
     soundBtn.setAttribute('aria-pressed', String(on));
     soundBtn.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
+  }
+  // The guest's own choice (remembered for the visit); the end of the song is not a mute.
+  let userMuted = false;
+  try { userMuted = sessionStorage.getItem(MUTE_KEY) === '1'; } catch {}
+  function setSound(on: boolean) {
+    userMuted = !on;
+    music.muted = !on;
+    showSound(on);
     try { on ? sessionStorage.removeItem(MUTE_KEY) : sessionStorage.setItem(MUTE_KEY, '1'); } catch {}
   }
-  let soundOff = false;
-  try { soundOff = sessionStorage.getItem(MUTE_KEY) === '1'; } catch {}
-  setSound(!soundOff);
-  soundBtn.addEventListener('click', () => setSound(music.muted));
+  setSound(!userMuted);
+  soundBtn.addEventListener('click', () => {
+    if (musicEnded) { setSound(true); startMusic(true); return; }   // the song again, from the start
+    setSound(music.muted);
+  });
+  let resumeOnShow = false;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { resumeOnShow = !music.paused && !musicEnded; music.pause(); }
+    else if (resumeOnShow && !musicEnded) { resumeOnShow = false; music.play().catch(() => {}); }
+  });
 
   /* ---------- control cluster ---------- */
   const dock = $('dock');
@@ -355,6 +386,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   /* ---------- outro ---------- */
   const outroCtl = createOutro($('outro'));
+  $('outro').addEventListener('outro:final', endMusic);
   // The outro wires up its own buttons (the flip) in src/scripts/outro.ts.
 
   /* ---------- opening ---------- */
@@ -383,7 +415,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   /* ---------- replay ---------- */
   // Back to the closed door, everything as on arrival, then the door opens again by itself (the
-  // clips are muted, so they may play without a fresh tap). The music carries on, muted or not.
+  // clips are muted, so they may play without a fresh tap). The song starts again from the top.
   const REPLAY_PAUSE_MS = INTRO.gapMs + INTRO.fadeMs + 800;   // Ganesh ji and the logo fade in, a beat, then the door opens
   function resetToDoor() {
     run++;
@@ -414,6 +446,9 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
   }
   $('dockReplay').addEventListener('click', async () => {
     resetToDoor();
+    // The song from the start (inside the tap, so it may play); muted if the guest muted it.
+    if (!userMuted) showSound(true);
+    startMusic(true);
     const me = run;
     showDoorUI(false);   // no button: the door opens by itself
     await new Promise(r => setTimeout(r, REPLAY_PAUSE_MS));
@@ -461,7 +496,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
         started = true;
         hideDoorUI(0);
         showDock(true);
-        addEventListener('pointerdown', startMusic, { once: true });
+        addEventListener('pointerdown', () => { if (!musicEnded) startMusic(); }, { once: true });
         const i = Math.min(jump - 1, last);
         await showHold(i, 0);
         document.documentElement.dataset.ready = '1';

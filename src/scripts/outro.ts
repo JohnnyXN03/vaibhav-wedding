@@ -273,9 +273,11 @@ export function createOutro(root: HTMLElement): OutroController {
       { duration: SHIMMER_MS, delay: 250, easing: 'ease-in-out' }));
     if (!live()) return;
 
-    // 6. Fully written: the poster becomes a flip card and the front's action appears.
+    // 6. Fully written: the poster becomes a flip card and the front's action appears. The page
+    // hears 'outro:final' (the music fades out and stops there).
     card.classList.add('is-ready');
     foot.classList.add('is-shown');
+    root.dispatchEvent(new CustomEvent('outro:final'));
     await done(foot.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
       { duration: 600, easing: 'ease-out', fill: 'both' }));
   }
@@ -287,6 +289,7 @@ export function createOutro(root: HTMLElement): OutroController {
     await preload();
     if (me !== run) return;
     finalState();
+    root.dispatchEvent(new CustomEvent('outro:final'));
     if (toBack) { await loadBack(); setFace(true); }
   }
 
