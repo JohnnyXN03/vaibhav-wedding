@@ -1,8 +1,9 @@
 ---
-// The whole invite page, in one of its two versions (src/data/outro.ts):
-//   order  'bride' on / (Vrinda first), 'groom' on /invite (Vaibhav first)
-// Everything else, from the videos to the events, is the same on both.
-// (src/pages/index.astro and src/pages/invite.astro each render this once.)
+// The whole invite page, in one of its versions (src/data/outro.ts, src/data/music.ts):
+//   order   'bride' on / (Vrinda first), 'groom' on /invite and /card (Vaibhav first)
+//   tracks  Boli Pyari Lage on / and /invite, Kesariya Balam on /card
+// Everything else, from the videos to the events, is the same on all of them.
+// (src/pages/index.astro, invite.astro and card.astro each render this once.)
 import Analytics from '@vercel/analytics/astro';
 import EventScroll from '../components/EventScroll.astro';
 import ScrollInvitation from '../components/ScrollInvitation.astro';
@@ -23,9 +24,11 @@ import fontSplashText from '@fontsource/cormorant-garamond/files/cormorant-garam
 import fontSplashLabel from '@fontsource/cinzel/files/cinzel-latin-600-normal.woff2?url';
 import path from 'node:path';
 
-interface Props { order?: Order; }
-const { order = 'bride' } = Astro.props;
-const site = siteFor(order);
+interface Props { order?: Order; tracks?: string[]; pagePath?: string; }
+// tracks: the music for each stop (src/data/music.ts); /card passes its own song, and its own path
+// for the canonical and link-preview URL.
+const { order = 'bride', tracks = stopTracks, pagePath } = Astro.props;
+const site = { ...siteFor(order), ...(pagePath && { path: pagePath }) };
 const pdf = cardPdfFor(order);
 const [firstName, , secondName] = outroFor(order).titleLines;
 
@@ -67,7 +70,7 @@ const manifest = [...new Set([
   ...clips.filter(c => !c.eager).flatMap(c => [`/assets/${c.start}`, `/assets/${c.end}`]),
   ...outroImages,
   invitation.ganesh.src, invitation.namah.src,   // the first scroll's Ganesh ji and Namah
-  ...new Set(stopTracks),
+  ...new Set(tracks),
 ])].map(url => ({ url: versions.get(url) ?? url, size: fs.statSync(path.join(process.cwd(), 'public', url)).size }));
 // Loading screen objects, shown one at a time in this order (opening.ts shuffles them). They are
 // the splash's own images, not in the asset manifest: the peacock is preloaded at high priority so
@@ -356,7 +359,7 @@ const splashObjects = [
   </div>
 </div>
 
-<audio id="music" data-src={stopTracks[0]} loop preload="none"></audio>
+<audio id="music" data-src={tracks[0]} data-tracks={JSON.stringify(tracks)} loop preload="none"></audio>
 <script type="application/json" id="assetManifest" set:html={JSON.stringify(manifest)}></script>
 
 <script>

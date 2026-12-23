@@ -33,7 +33,7 @@ const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg
       </span>
     ))}
   </h1>
-  <p class="o-flourish">{outro.date} · {placeHead}<span class="o-place-tail">{placeTail}</span></p>
+  <p class="o-flourish">{outro.date}<span class="o-place">&nbsp;· {placeHead}<span class="o-place-tail">{placeTail}</span></span></p>
   <p class="o-welcome">{outro.welcome}</p>
   {animated && <div class="o-shimmer" aria-hidden="true"><div class="o-shimmer-band"></div></div>}
 </div>
@@ -75,6 +75,9 @@ const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg
     text-align: center; line-height: 1.05; }
   .cf:not(.cf--static) .o-line--2 { font-size: max(14px, 4.6cqi); }
   @container (max-width: 430px) { .cf:not(.cf--static) .o-place-tail { display: none; } }
+  /* Small phones (card under ~340px, e.g. 360 and 375px screens): both dates need the whole band,
+     so " · Jaipur" goes too; the Jaipur Junction board sits right below. */
+  @container (max-width: 340px) { .cf:not(.cf--static) .o-place { display: none; } }
 
   /* A soft gold sweep over the JAIPUR JUNCTION board (slightly slanted top edge). */
   .o-shimmer { position: absolute; left: 8.8%; top: 68.1%; width: 27%; height: 8.7%; overflow: hidden;

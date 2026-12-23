@@ -83,7 +83,7 @@ export function createOutro(root: HTMLElement): OutroController {
         ? Promise.all([
             document.fonts.load('400 1em "Rozha One"', 'savethe तारीख'),
             document.fonts.load('400 1em "Yatra One"', 'Vrinda weds Vaibhav'),
-            document.fonts.load('600 1em "Cinzel"', '28 January'),
+            document.fonts.load('600 1em "Cinzel"', '27 & 28 January'),
             document.fonts.load('600 1em "Cormorant Garamond"', 'Varmala'),
           ]).catch(() => {})
         : Promise.resolve();

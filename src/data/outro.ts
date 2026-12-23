@@ -9,7 +9,7 @@
 //   names        the couple, in order; used for the page title and the card's title band
 //   titleLines   the three lines typed on at the top of the poster: first name, "weds", second
 //                (the two names share one size; "weds" is smaller between them)
-//   date, place  shown together under the poster's title: "28 January 2027 · Jaipur, India"
+//   date, place  shown together under the poster's title: "27 & 28 January 2027 · Jaipur, India"
 //   hosts        the two families, in the same order: "Vashishtha & Sharma"
 //   welcomeVerb  what follows them: "family welcomes you"
 //   welcome      the two joined: the line on the poster's bottom strip (scroll 1 sets them
@@ -35,7 +35,7 @@ export function outroFor(order: Order = 'bride') {
   return {
     names: `${first.name} Weds ${second.name}`,
     titleLines: [first.name, 'weds', second.name] as [string, string, string],
-    date: '28 January 2027',
+    date: '27 & 28 January 2027',
     place: 'Jaipur, India',
     hosts,
     welcomeVerb,

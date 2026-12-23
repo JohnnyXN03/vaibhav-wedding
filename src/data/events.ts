@@ -31,7 +31,7 @@ export const days: WeddingDay[] = [
     events: [
       { name: 'Tilak Shagun', hindi: 'तिलक शगुन', time: '3:15 PM' },
       { name: 'Ganpati Pujan', hindi: 'गणपति पूजन', time: '5:15 PM' },
-      { name: 'Sangeet & Dinner', hindi: 'संगीत व भोज', time: '7:00 PM' },
+      { name: 'Sangeet & Dinner', hindi: 'संगीत व प्रीति भोज', time: '7:00 PM' },
     ],
   },
   {
@@ -41,8 +41,8 @@ export const days: WeddingDay[] = [
       { name: 'Navagraha Pujan', hindi: 'नवग्रह पूजन', time: '9:00 AM' },
       { name: 'Haldi', hindi: 'हल्दी', time: '11:00 AM' },
       { name: 'Sehra Bandi', hindi: 'सेहरा बंदी', time: '7:00 PM' },
-      { name: 'Dinner', hindi: 'भोज', time: '8:30 PM' },
-      { name: 'Pheras', hindi: 'फेरे', time: 'At midnight', size: 25 },
+      { name: 'Dinner', hindi: 'प्रीति भोज', time: '8:30 PM' },
+      { name: 'Pheras', hindi: 'पाणिग्रहण संस्कार', time: 'At midnight', size: 25 },
     ],
   },
 ];

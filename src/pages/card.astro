@@ -1,0 +1,8 @@
+---
+// The invite at /card: groom first like /invite ("Vaibhav weds Vrinda", same PDF), but with
+// Kesariya Balam as its music (src/data/music.ts). Otherwise identical to /invite.
+import InvitePage from '../components/InvitePage.astro';
+import { cardTracks } from '../data/music';
+---
+
+<InvitePage order="groom" tracks={cardTracks} pagePath="/card" />

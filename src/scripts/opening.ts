@@ -23,7 +23,6 @@
 import { createScroll, type ScrollController } from './event-scroll';
 import { createOutro } from './outro';
 import { preloadAll, assetUrl } from './assets';
-import { stopTracks } from '../data/music';
 
 const STOPS = [
   { clips: ['leg1', 'leg2']  },   // Hawa Mahal
@@ -67,6 +66,8 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
 
   /* ---------- music ---------- */
   const music = $<HTMLAudioElement>('music'), soundBtn = $<HTMLButtonElement>('sound');
+  // This page's song for each stop (src/data/music.ts, passed in by InvitePage).
+  const stopTracks: string[] = JSON.parse(music.dataset.tracks || '[]');
   const MUTE_KEY = 'vv-sound-off';
   // Volume and mute go through Web Audio gain nodes: iPhone Safari ignores an audio element's
   // volume (it is always 1), so fading music.volume would do nothing there and the end of the song
@@ -132,7 +133,7 @@ const ZOOM = { to: 1.02, ms: 20000, settleMs: 1400 };   // slow zoom on a held f
       if (music.readyState > 0) music.currentTime = 0;
     });
   }
-  // Per-stop track hook (src/data/music.ts): a different file fades across; the same file keeps playing.
+  // Per-stop track hook (src/data/music.ts, via the audio element's data-tracks): a different file fades across; the same file keeps playing.
   async function setTrack(url: string) {
     const next = assetUrl(url);
     if (next === music.src || new URL(url, location.href).href === music.src) return;
