@@ -5,17 +5,20 @@
 //   animated  true on the invite: letters start hidden and are typed on by src/scripts/outro.ts,
 //             the date and welcome lines fade in, the signboard shimmers.
 //             false for the PDF: everything in its final state, no shimmer.
+//   order     which name comes first (src/data/outro.ts); bride first by default
 //   lazy      true on the invite: the image is fetched only when the outro is preloaded (data-src).
 import '@fontsource/yatra-one/400.css';
 import '@fontsource/cinzel/600.css';
-import { outro } from '../data/outro';
+import { outroFor, type Order } from '../data/outro';
+
+interface Props { animated?: boolean; lazy?: boolean; order?: Order; }
+const { animated = true, lazy = true, order } = Astro.props;
+const outro = outroFor(order);
 // "Jaipur, India": the ", India" is dropped on a narrow phone, where the line would not fit at 14px.
 const cut = outro.place.indexOf(',');
 const placeHead = cut < 0 ? outro.place : outro.place.slice(0, cut);
 const placeTail = cut < 0 ? '' : outro.place.slice(cut);
 
-interface Props { animated?: boolean; lazy?: boolean; }
-const { animated = true, lazy = true } = Astro.props;
 // The PDF uses a JPEG copy: Chrome stores WebP in a PDF uncompressed, but passes JPEG straight through.
 const src = lazy ? '/assets/outro/poster.webp' : '/assets/outro/print/poster.jpg';
 ---

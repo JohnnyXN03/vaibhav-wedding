@@ -10,15 +10,16 @@ import '@fontsource/cormorant-garamond/400-italic.css';
 import CardBands from './CardBands.astro';
 import EventRows from './EventRows.astro';
 import type { WeddingDay } from '../data/events';
-import { outro } from '../data/outro';
+import { outroFor, type Order } from '../data/outro';
 
-interface Props { day: WeddingDay; }
-const { day } = Astro.props;
+interface Props { day: WeddingDay; order?: Order; }
+const { day, order } = Astro.props;
+const outro = outroFor(order);
 ---
 
 <div class="dp">
   <img class="dp-paper" src="/assets/outro/print/poster-back.jpg" width="1000" height="1777" alt="" />
-  <CardBands />
+  <CardBands order={order} />
   <div class="dp-safe">
     <div class="dp-main">
       <p class="dp-dayname">{day.dayName}</p>

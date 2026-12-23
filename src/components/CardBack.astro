@@ -9,6 +9,7 @@
 // does: 1 minimum spacing, 2 tighter line heights, 3 names at 14px (the site's floor; 15px
 // otherwise; times stay at 17px). Nothing is ever clipped or scaled below that.
 //
+//   order which name comes first in the title band (src/data/outro.ts); bride first by default
 //   lazy  true on the invite: the paper is fetched only once the poster has landed
 //         (data-src-later, see src/scripts/outro.ts).
 import '@fontsource/cinzel/600.css';
@@ -17,17 +18,18 @@ import '@fontsource/yatra-one/400.css';   // the times (--font-time)
 import '../styles/tokens.css';   // --font-time
 import CardBands from './CardBands.astro';
 import { days } from '../data/events';
-import { outro } from '../data/outro';
+import { outroFor, type Order } from '../data/outro';
 import { splitDate } from '../lib/dates';
 
-interface Props { lazy?: boolean; }
-const { lazy = true } = Astro.props;
+interface Props { lazy?: boolean; order?: Order; }
+const { lazy = true, order } = Astro.props;
+const outro = outroFor(order);
 const src = '/assets/outro/poster-back.webp';
 ---
 
 <div class="cb">
   <img class="cb-paper" {...(lazy ? { 'data-src-later': src } : { src })} width="1000" height="1777" alt="" draggable="false" />
-  <CardBands />
+  <CardBands order={order} />
   <div class="cb-safe">
     {days.map((day, i) => (
       <>

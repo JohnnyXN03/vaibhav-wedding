@@ -22,8 +22,10 @@ import '@fontsource/cormorant-garamond/600.css';
 import '@fontsource/cormorant-garamond/700.css';
 import '@fontsource/yatra-one/400.css';
 import { invitation } from '../data/invitation';
-import { outro } from '../data/outro';
+import { outroFor, type Order } from '../data/outro';
 
+interface Props { order?: Order; }   // which name and family come first (src/data/outro.ts)
+const outro = outroFor(Astro.props.order);
 const { ganesh, namah, venueLines } = invitation;
 const [bride, weds, groom] = outro.titleLines;
 ---
@@ -38,7 +40,7 @@ const [bride, weds, groom] = outro.titleLines;
     <p class="es-line inv-subtitle">{invitation.subtitle}</p>
   </div>
   <div class="inv-group inv-c">
-    <p class="es-line inv-hosts"><span class="inv-hosts-1">{invitation.hosts}</span><span class="inv-hosts-2">{invitation.welcomeVerb}</span></p>
+    <p class="es-line inv-hosts"><span class="inv-hosts-1">{outro.hosts}</span><span class="inv-hosts-2">{outro.welcomeVerb}</span></p>
     <span class="es-line inv-divider" aria-hidden="true"></span>
     <p class="es-line inv-names" aria-label={outro.names}><span aria-hidden="true">{bride} <span class="inv-weds">{weds}</span> {groom}</span></p>
     <p class="es-line inv-date">{invitation.date}</p>

@@ -2,11 +2,15 @@
 // The back of the card's two bands, at the same positions as the front's: the couple's names
 // (smaller than on the front, same face) and every wedding date on one line.
 // Used by the on-screen details card and by each day page of the PDF.
+//   order  which name comes first (src/data/outro.ts); bride first by default
 import '@fontsource/yatra-one/400.css';
 import '@fontsource/cinzel/600.css';
-import { outro } from '../data/outro';
+import { outroFor, type Order } from '../data/outro';
 import { days } from '../data/events';
 import { datesLine } from '../lib/dates';
+
+interface Props { order?: Order; }
+const outro = outroFor(Astro.props.order);
 ---
 
 <h2 class="cbn-title" aria-label={outro.names}>

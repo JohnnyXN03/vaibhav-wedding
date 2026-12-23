@@ -10,8 +10,11 @@ import '@fontsource/cormorant-garamond/600.css';
 import CardFront from './CardFront.astro';
 import CardBack from './CardBack.astro';
 import Icon from './Icon.astro';
-import { outro } from '../data/outro';
+import { outroFor, type Order } from '../data/outro';
 
+interface Props { order?: Order; }   // which name comes first (src/data/outro.ts)
+const { order } = Astro.props;
+const outro = outroFor(order);
 const A = '/assets/outro/';
 ---
 
@@ -31,8 +34,8 @@ const A = '/assets/outro/';
   <div class="o-slot">
     <div class="o-poster" id="outroPoster">
       <div class="o-card">
-        <div class="o-face o-face--front"><CardFront /></div>
-        <div class="o-face o-face--back" inert aria-hidden="true"><CardBack /></div>
+        <div class="o-face o-face--front"><CardFront order={order} /></div>
+        <div class="o-face o-face--back" inert aria-hidden="true"><CardBack order={order} /></div>
       </div>
     </div>
   </div>
